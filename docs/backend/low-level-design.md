@@ -6,6 +6,8 @@ Status: **as built (code complete, pending first deploy)** · Date: 02/11/2026 �
 
 How each component in the [high-level design](high-level-design.md) is built: repository layout, database objects, the analytics maths, the API contract, pipeline jobs, front-end integration, CI/CD and testing. Requirement IDs (FR-xx, NFR-xx) refer to the HLD.
 
+> **Deployment status:** the database and API below are built and tested in a private repository, but **have not been deployed**. The public site runs entirely on exported JSON snapshots. Neon and Render are the planned hosts, so wording about a live API describes the design.
+
 ## 1. Repository layout
 
 Since 02/11/2026 the code is split across two repositories (see [ADR 0006](adr/0006-private-backend-repo.md)): the front end stays in the public `retail-inventory-app` repo so the existing Pages workflow keeps working, and everything below the API line (`backend/`, `pipeline/`, these docs, the backend workflows) lives in the private `retail-inventory-backend` repo. The tree below shows both, merged. Backend and pipeline are separate Python projects because they have different dependency footprints: the API must fit in 512 MB, the pipeline needs pandas and statsmodels.
@@ -181,7 +183,7 @@ Weekly series per product × store (about 300 series), 8-week horizon.
 | Holt-Winters, additive, damped trend, 52-week seasonality | Smooth seasonal items (mostly X/Y) |
 | Croston-SBA | Intermittent demand only (average demand interval ≥ 1.32 weeks); excluded otherwise because its bias correction under-forecasts steady demand |
 
-Selection uses a rolling-origin backtest: 4 folds, each forecasting 8 weeks ahead, scored by **WAPE** (Σ|actual − forecast| / Σ actual). The lowest-WAPE model is chosen per series and the improvement over seasonal naive (forecast value added) is stored. The 80% interval comes from empirical quantiles of backtest errors, which avoids distribution assumptions that intermittent series break. Promotions are not used as a model input in Phase 2; that's a documented limitation and a natural Phase 3 item.
+Selection uses a rolling-origin backtest: 4 folds, each forecasting 8 weeks ahead, scored by **WAPE** (Σ|actual − forecast| / Σ actual). The lowest-WAPE model is chosen per series on these same folds, so the reported accuracy is optimistic, and the improvement over seasonal naive (forecast value added) is stored. The 80% interval comes from empirical quantiles of backtest errors, which avoids distribution assumptions that intermittent series break. Promotions are not used as a model input in Phase 2; that's a documented limitation and a natural Phase 3 item.
 
 ### 4.5a Promotion-aware forecasting (as built, ADR 0010)
 

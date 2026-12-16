@@ -1,6 +1,6 @@
 /**
  * Shared visualisation layer. Wraps Recharts into a small, themed vocabulary
- * (Area / Bar / Pie / Scatter + a ChartCard frame) so the nine views compose
+ * (Area / Bar / Pie / Scatter + a ChartCard frame) so the views compose
  * charts consistently instead of each configuring Recharts from scratch.
  */
 import {

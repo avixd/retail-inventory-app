@@ -6,7 +6,7 @@ An interactive "control tower" for multi-warehouse, multi-store retail inventory
 
 > **Demo project.** All data is synthetic and generated for demonstration; it does not represent any real company, supplier or system. The public site is view-only: action buttons are disabled and nothing a visitor does is stored or sent. Figures are in Canadian dollars (CAD).
 
-> **Data: 24 months of simulated history, frozen at 31 Oct 2026.** The numbers come from a Postgres backend: an append-only stock ledger, demand forecasts and statistical reorder points, served through a read-only API. The site ships a snapshot of that data, so it loads instantly and never depends on a server being awake; nothing a visitor does changes the database. Backend code is in a private repository (available on request); its design, security and cost documentation is public in [docs/backend/](docs/backend/README.md).
+> **Data: 24 months of simulated history, frozen at 31 Oct 2026.** The numbers were produced by a Postgres backend (an append-only stock ledger, demand forecasts and statistical reorder points) and exported as JSON snapshots, which is all the public site reads. The read-only API is built and tested but **not deployed**; nothing a visitor does changes the database. Backend code is in a private repository (available on request); its design, security and cost documentation is public in [docs/backend/](docs/backend/README.md).
 
 ## The business problem
 
@@ -21,7 +21,7 @@ In most operations those answers live in different systems (an ERP for stock, a 
 
 ## The solution
 
-A single-page dashboard that unifies those questions into ten linked views over one shared data model, so a planner or analyst can move from a headline number to the underlying rows in a couple of clicks.
+A single-page dashboard that unifies those questions into 16 linked views over one shared data model, so a planner or analyst can move from a headline number to the underlying rows in a couple of clicks.
 
 It opens on an **Executive Summary**: six findings for the month-end, each with a money or rate figure, the change since the previous month-end, a one-line takeaway and a link to the view that explains it. An **As of** selector in the header replays the whole dashboard at any of the last twelve month-ends.
 
@@ -44,7 +44,7 @@ The design follows one principle: **model the domain once, render it many ways.*
 
 1. **A single in-memory domain model** (`src/data/inventory.js`) holds the entities a retailer actually works with — warehouses and stores, suppliers, products, stock, storage bins, purchase orders, invoices, transfers, movements and goods receipts.
 2. **Business logic lives as pure selector functions** over that model — reorder detection, supplier scoring, spend Pareto, PO lifecycle roll-ups, cycle time, warehouse bin capacity and fill tiers. The views never recompute this logic; they call a selector and render the result.
-3. **Views are thin.** Each of the nine screens is a presentation layer that composes shared chart and table components. This keeps every number on screen traceable to exactly one function, which is what makes the app both testable and honest.
+3. **Views are thin.** Each of the 16 screens is a presentation layer that composes shared chart and table components. This keeps every number on screen traceable to exactly one function, which is what makes the app both testable and honest.
 
 The full reasoning, including trade-offs and what a production version would change, is in [`docs/`](docs/).
 
@@ -55,19 +55,19 @@ flowchart LR
     subgraph Private["Private repo (backend)"]
         P["Pipeline<br/>simulate → ledger → analytics<br/>forecasts · reorder points · DQ checks"]
     end
-    DB[("Postgres (Neon)<br/>core ledger + analytics star schema")]
-    API["Read-only API (FastAPI, Render)<br/>GET only · cached · rate-limited"]
+    DB[("Postgres (planned host: Neon)<br/>core ledger + analytics star schema")]
+    API["Read-only API (FastAPI)<br/>built, not deployed<br/>GET only · cached · rate-limited"]
     subgraph Public["This repo (public)"]
         Snap["public/snapshot/<br/>data at the cut-off"]
-        UI["React dashboard<br/>9 views"]
+        UI["React dashboard<br/>16 views"]
     end
     P -- "etl role" --> DB
     API -- "read-only role" --> DB
-    Snap -->|"1. instant load"| UI
-    API -.->|"2. live data when awake"| UI
+    Snap -->|"what the public site uses"| UI
+    API -.->|"optional, once deployed"| UI
 ```
 
-The dashboard loads the committed snapshot first, then switches to the live API when it answers; a badge in the header says which ("Snapshot · as of…" or "Live · as of…"). Views keep their original design: `hydrate()` replaces the in-memory model's contents with backend data, so every selector and chart runs unchanged on real volumes (60 SKUs, 8 sites, ~200k ledger rows). Twelve month-end snapshots, built offline from the deterministic simulation, let the dashboard show any of the last twelve month-ends without touching a database.
+The dashboard reads the committed snapshots, and the header badge says "Snapshot". If the API is deployed later, the app can switch to it for the latest month. Views keep their original design: `hydrate()` replaces the in-memory model's contents with backend data, so every selector and chart runs unchanged on real volumes (60 SKUs, 8 sites, ~200k ledger rows). Twelve month-end snapshots, built offline from the deterministic simulation, let the dashboard show any of the last twelve month-ends without touching a database.
 
 **Security posture:** this repo contains no secrets and needs none, and every visitor has a read-only view: the site is static files with no write path. Detailed security controls and operating procedures are documented internally, not in this repository.
 
@@ -75,14 +75,14 @@ The dashboard loads the committed snapshot first, then switches to the live API 
 
 | Layer | Choice | Why |
 |---|---|---|
-| UI framework | React 19 | Component model suits nine views sharing one data source |
+| UI framework | React 19 | Component model suits 16 views sharing one data source |
 | Build tool | Vite 8 | Fast dev server and small production bundles |
 | Charts | Recharts 3 | Declarative, composable React charts |
 | Icons | lucide-react | Consistent, lightweight icon set |
 | Type font | Inter (self-hosted) | No third-party font CDN call |
 | Hosting | GitHub Pages via GitHub Actions | Free, static, auto-deployed on push |
 | Backend (private) | Python 3.12, FastAPI, Postgres 16, numpy/pandas | Read-only API; forecasting and replenishment engines |
-| Backend hosting | Render (API) + Neon (Postgres), free tiers | $0 with no payment method, so no bill is possible ([cost](docs/backend/cost.md)) |
+| Backend hosting | Not deployed; planned on Render (API) and Neon (Postgres) free tiers | Designed to cost $0 ([cost](docs/backend/cost.md)) |
 | Testing | pytest, Node test runner | 48 API and 30 pipeline tests; front end: summary-maths unit tests, a check of every published month, and API contract tests |
 
 ## Documentation

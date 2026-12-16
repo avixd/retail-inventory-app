@@ -4,6 +4,8 @@ Status: **draft for review** · Date: 02/11/2026 · Scope: Phases 1 and 2
 
 This document says *what* the backend must do and *how the pieces fit*. Table definitions, endpoint contracts and formulas are in [low-level-design.md](low-level-design.md); sequencing is in [project-plan.md](project-plan.md); the platform decision is in [option-analysis.md](option-analysis.md).
 
+> **Deployment status:** the database and API below are built and tested in a private repository, but **have not been deployed**. The public site runs entirely on exported JSON snapshots. Neon and Render are the planned hosts, so wording about a live API describes the design.
+
 ## 1. Context
 
 Today the dashboard is a front end with hard-coded data. Every number comes from `src/data/inventory.js`, nothing persists, and the data never changes. That made it safe to publish but limits what it can prove. The backend replaces the hard-coded module with a real database, an API and a nightly data pipeline, and adds the retail analytics a planning team would actually use.

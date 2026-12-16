@@ -4,6 +4,8 @@ A retail inventory "control tower" built as a small production system: a public 
 
 This is the **private** backend repository. The dashboard lives in the public [`retail-inventory-app`](https://github.com/avixd/retail-inventory-app) repo and reaches the backend only through the read-only API ([ADR 0006](adr/0006-private-backend-repo.md)).
 
+> **Deployment status:** the database and API below are built and tested in a private repository, but **have not been deployed**. The public site runs entirely on exported JSON snapshots. Neon and Render are the planned hosts, so wording about a live API describes the design.
+
 ## How it works
 
 ```mermaid
@@ -56,17 +58,17 @@ flowchart LR
 | Data modelling | Append-only ledger as the source of truth; stock is derived, never overwritten. Separate star schema for analytics | Migrations 0001-0002 |
 | Security | Least-privilege database roles enforced by Postgres, not just code; secrets only in secret stores; defence in depth (GET-only routes + read-only role + read-only transactions) | security.md (internal) |
 | Reliability | Transactional, data-quality-gated loads; a fixed cut-off so every visit sees the same, reproducible data; migrations always run before a deploy; static snapshot fallback | `nightly.py`, `api-release.yml` |
-| Testing | Unit, integration on real Postgres, end-to-end pipeline in CI, front-end contract tests against the live API | [local-dev.md §6](local-dev.md#6-tests) |
+| Testing | Unit, integration on real Postgres, end-to-end pipeline in CI, front-end contract tests against a running API | [local-dev.md §6](local-dev.md#6-tests) |
 | Supply chain | Lockfiles, locked installs, dependency audits, Dependabot, pinned build image, secret scanning | `ci.yml`, `dependabot.yml` |
 | Operability | Structured JSON logs with request IDs, job-run history in the database, runbook and playbooks | `observability.py`, runbook.md (internal) |
-| Analytics rigour | Forecasts back-tested against a seasonal-naive baseline and reported honestly (30.9% vs 38.2% WAPE) | [ADR 0003](adr/0003-forecasting-in-numpy.md) |
+| Analytics rigour | Forecasts back-tested against a seasonal-naive baseline and (41.4% vs 52.7% WAPE at 31 Oct 2026). The same back-test chose the models, so this is optimistic; a separate holdout is the next step | [ADR 0003](adr/0003-forecasting-in-numpy.md) |
 | Documentation | Decisions recorded as ADRs; designs kept "as built" | [adr/](adr/) |
 
 ## Pros, cons and considerations
 
 | | |
 |---|---|
-| **Pros** | Real, managed infrastructure end to end for $0. Public attack surface is a read-only API over synthetic data. Public site never depends on the backend being awake. Every layer is tested, and the design maps directly to paid tiers. |
+| **Pros** | Designed to run on managed infrastructure end to end for $0. Public attack surface is a read-only API over synthetic data. Public site never depends on the backend being awake. Every layer is tested, and the design maps directly to paid tiers. |
 | **Cons** | Free-tier cold starts (30-60 s; hidden by the snapshot). Monthly quotas are hard stops, so abuse can pause live data. Data is a fixed historical period, not live operations. Two repositories to keep in step. |
 | **Considerations** | Synthetic data means no privacy obligations; real data would need RLS, audit and retention policies. Scaling up means paid tiers (always-on API, longer restore window) rather than redesign. Write paths (raising POs from the UI) exist only as a dev-only admin API and would need authentication before going public. |
 

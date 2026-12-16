@@ -6,7 +6,7 @@ This document is the honest account of the project: what was chosen and why, wha
 
 | Tool | Role | Why this one |
 |---|---|---|
-| **React 19** | UI framework | The app is nine views over one data source; a component model with shared state fits that exactly. React is also the most transferable front-end skill to demonstrate. |
+| **React 19** | UI framework | The app is 16 views over one data source; a component model with shared state fits that exactly. React is also the most transferable front-end skill to demonstrate. |
 | **Vite 8** | Build tool and dev server | Near-instant hot reload in development and small, fast production bundles with almost no configuration. It is the current default for React apps and replaces heavier toolchains. |
 | **Recharts 3** | Charting | Declarative, composable charts that are themselves React components, so charts compose the same way as the rest of the UI. Good enough for dashboards without pulling in a heavyweight BI library. |
 | **lucide-react** | Icons | A single, consistent, tree-shakeable icon set; avoids mismatched icon styles. |

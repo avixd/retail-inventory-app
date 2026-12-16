@@ -1,6 +1,6 @@
 # Technical walkthrough
 
-This document walks through the solution stage by stage: first the foundation the whole app is built on, then each of the nine views and the logic behind it, then the shared building blocks. The aim is that anyone reading the code can see *why* each piece exists, not just what it does.
+This document walks through the solution stage by stage: first the foundation the whole app is built on, then each of the nine original views and the logic behind it, then the shared building blocks. The aim is that anyone reading the code can see *why* each piece exists, not just what it does.
 
 ## Stage 0 — Foundation: model the domain once
 
@@ -12,9 +12,11 @@ The payoff shows up everywhere downstream: every number on every screen traces b
 
 `main.jsx` mounts React. `App.jsx` holds the whole navigation model in one piece of state: an `active` string naming the current view. A `VIEWS` map turns that string into a component, and the `Sidebar` is the only thing that changes it. `Sidebar` renders from `NAV_ITEMS`, which groups the nine views into four sections (Overview, Inventory, Procurement, Master Data) and carries each item's label and icon.
 
-There is no router library. For a single-user dashboard with nine self-contained screens, one state variable and a lookup are simpler, smaller and easier to reason about than URL-based routing — a case of matching the tool to the size of the problem.
+There is no router library. For a single-user dashboard with self-contained screens, one state variable and a lookup are simpler, smaller and easier to reason about than URL-based routing — a case of matching the tool to the size of the problem.
 
-## Stage 2 — The nine views
+## Stage 2 — The nine original views
+
+> The app now has 16 views. This page covers the original nine; the Executive Summary, planning and finance views are described in the [KPI definitions](backend/metrics.md) and [ADR 0013](backend/adr/0013-decision-tools.md).
 
 ### Inventory Overview
 

@@ -35,7 +35,7 @@ An **As of** selector replays every view at any of the last twelve month-ends.
 
 ```mermaid
 flowchart LR
-    SIM["Simulator<br/>(private repo)"] --> DB[("Postgres 16<br/>ledger + analytics")]
+    SIM["Simulator<br/>(private repo)"] --> DB[("Postgres<br/>ledger + analytics")]
     DB --> ENG["Forecasts · reorder points<br/>KPIs · policy replay<br/>11 quality gates"] --> DB
     DB --> API["FastAPI, read-only<br/>SELECT on views only"]
     API --> SNAP["JSON snapshots<br/>+ SHA-256 manifest"]
@@ -48,7 +48,7 @@ Every number traces to one API endpoint and one database view. For example, the 
 | Layer | Choice |
 |---|---|
 | Front end | React 19, Vite 8, Recharts 3; views lazy-loaded (first screen ~73 KB of gzipped JavaScript) |
-| Back end (private) | Python 3.12, FastAPI, Postgres 16, numpy/pandas |
+| Back end (private) | Python 3.12, FastAPI, Postgres (17 in CI, 16 locally), numpy/pandas |
 | Hosting | GitHub Pages; API and database designed for free tiers ([cost](docs/backend/cost.md)), not deployed |
 | Quality gates | Lint, unit tests on the maths and on every published month, `npm audit`, secret scanning, WCAG 2.1 AA audit of every view, 6-hourly production monitor |
 

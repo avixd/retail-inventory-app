@@ -303,8 +303,8 @@ Star schema, model outputs and the views the API may read. The public API's role
 | [`v_ds_transfers`](#analyticsvdstransfers) | view | Dataset view, grain: transfer order. |
 | [`v_ds_warehouses`](#analyticsvdswarehouses) | view | Dataset view, grain: site. Front-end shape of dim_location. |
 | [`v_forecast`](#analyticsvforecast) | view | Grain: product x location x week. Latest forecast from the chosen model, with its back-test WAPE. |
-| [`v_forecast_accuracy_series`](#analyticsvforecastaccuracyseries) | view |  |
-| [`v_forecast_holdout_horizon`](#analyticsvforecastholdouthorizon) | view |  |
+| [`v_forecast_accuracy_series`](#analyticsvforecastaccuracyseries) | view | Grain: store series x candidate model. Selection back-test WAPE and bias (4 rolling origins x 8 weeks before the holdout), 16-week holdout totals for the chosen model and seasonal naive, chosen flag, the product's ABC/XYZ class, and the series' 52-week demand used to weight accuracy. |
+| [`v_forecast_holdout_horizon`](#analyticsvforecastholdouthorizon) | view | Grain: model x weeks ahead x chosen flag. Holdout actual and absolute error summed over store series, latest forecast run. |
 | [`v_forecast_network_weekly`](#analyticsvforecastnetworkweekly) | view | Grain: SKU x week. 26 weeks of actual network demand (units sold + lost) then the latest 8-week forecast summed across stores, with an 80% interval combined as root-sum-of-squares (assumes independent store errors). |
 | [`v_goods_receipts`](#analyticsvgoodsreceipts) | view | Grain: GRN. Receipt header with PO, supplier, site, units received and rejected. |
 | [`v_inventory_kpis`](#analyticsvinventorykpis) | view | Grain: month x location. Latest per-site KPIs with location codes. Use v_kpi_network_monthly for whole-business figures. |
@@ -319,7 +319,7 @@ Star schema, model outputs and the views the API may read. The public API's role
 | [`v_po_cycle_time`](#analyticsvpocycletime) | view | Single row: average days from PO creation to closure, over POs closed in the last 12 months. |
 | [`v_po_pipeline`](#analyticsvpopipeline) | view | Grain: lifecycle stage. Count and value of POs per stage (draft to closed). |
 | [`v_po_status_label`](#analyticsvpostatuslabel) | view | Grain: PO status code. Display label used by the dashboard. |
-| [`v_policy_replay`](#analyticsvpolicyreplay) | view |  |
+| [`v_policy_replay`](#analyticsvpolicyreplay) | view | Grain: policy arm x ABC class (ALL = total). The latest policy replay: business rule of thumb vs this engine on identical simulated demand. |
 | [`v_purchase_orders`](#analyticsvpurchaseorders) | view | Grain: purchase order. Header, supplier, status label, lines as JSON and totals. |
 | [`v_reorder_alerts`](#analyticsvreorderalerts) | view | Grain: product. Network on hand vs reorder point, alert level and suggested order quantity and value. |
 | [`v_replenishment`](#analyticsvreplenishment) | view | Grain: product x location. Latest replenishment recommendation with codes instead of ids. |
@@ -866,7 +866,7 @@ Star schema, model outputs and the views the API may read. The public API's role
 
 ### `analytics.v_forecast_accuracy_series`
 
-*view.* 
+*view.* Grain: store series x candidate model. Selection back-test WAPE and bias (4 rolling origins x 8 weeks before the holdout), 16-week holdout totals for the chosen model and seasonal naive, chosen flag, the product's ABC/XYZ class, and the series' 52-week demand used to weight accuracy.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -890,7 +890,7 @@ Star schema, model outputs and the views the API may read. The public API's role
 
 ### `analytics.v_forecast_holdout_horizon`
 
-*view.* 
+*view.* Grain: model x weeks ahead x chosen flag. Holdout actual and absolute error summed over store series, latest forecast run.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -1089,7 +1089,7 @@ Star schema, model outputs and the views the API may read. The public API's role
 
 ### `analytics.v_policy_replay`
 
-*view.* 
+*view.* Grain: policy arm x ABC class (ALL = total). The latest policy replay: business rule of thumb vs this engine on identical simulated demand.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -1385,7 +1385,3 @@ Pipeline state, job history and data-quality results.
 | `entity_type` | text |  |
 | `entity_id` | integer |  |
 | `plan` | jsonb |  |
-
-## Undocumented objects
-
-`analytics.v_forecast_accuracy_series`, `analytics.v_forecast_holdout_horizon`, `analytics.v_policy_replay`

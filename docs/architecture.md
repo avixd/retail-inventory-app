@@ -5,7 +5,7 @@ Two repositories. This one is the public dashboard. The private backend holds th
 ```mermaid
 flowchart LR
     subgraph Private["Backend repo (private) · runs at release time"]
-        SIM["Simulator<br/>24 months, 60 SKUs, 8 sites<br/>seeded, deterministic"] --> DB[("Postgres 16<br/>append-only stock ledger<br/>analytics views")]
+        SIM["Simulator<br/>24 months, 60 SKUs, 8 sites<br/>seeded, deterministic"] --> DB[("Postgres<br/>append-only stock ledger<br/>analytics views")]
         DB --> ENG["Analytics engines<br/>ABC/XYZ · forecasts + holdout<br/>reorder points · KPIs<br/>policy replay"]
         ENG --> DB
         DB --> DQ{"11 data-quality gates<br/>any error rolls back"}
@@ -42,7 +42,7 @@ To trace a number: the "Order today" list comes from `replenishment.json` = `GET
 
 ## Backend (private repo)
 
-- **Postgres 16** locally and in CI. The design needs no Postgres 17 feature: on 16 the pipeline role owns the materialised views.
+- **Postgres 17** in CI and in the data-release workflow; **16** for local development (bundled with `pgserver`). Migrations, the pipeline and the API tests run on both.
 - **Least privilege:** `app_reader` can only `SELECT` from analytics views; `etl_runner` can append facts and write model outputs. Roles are created by SQL migrations, never by hand.
 - **One command from source to published data:** `scripts/release-data.sh` migrates a local database, rebuilds 24 months of history, analyses and exports 12 month-ends, and runs the front-end tests on the result. Nothing is committed automatically.
 - **Frozen data:** the dataset stops at 31 Oct 2026 and nothing advances it on a schedule ([ADR 0007](backend/adr/0007-frozen-dataset-cut-off.md)).

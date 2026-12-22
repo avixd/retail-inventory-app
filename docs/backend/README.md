@@ -40,11 +40,12 @@ Read these, in this order:
 
 | # | Document | Answers |
 |---|---|---|
-| 1 | [model-card.md](model-card.md) | What the analytics do, on what data, how accurate (16-week holdout), what following the engine pays in the policy replay, where it fails, when not to use it |
+| 1 | [model-card.md](model-card.md) | What the analytics do, on what data, how accurate (16-week holdout, and on real Walmart data), what following the engine pays in the policy replay, where it fails, when not to use it |
 | 2 | [metrics.md](metrics.md) | KPI tree and definitions: GMROI north star, drivers, guardrails (generated from `metrics/metrics.toml`) |
 | 3 | [data-pipeline.md](data-pipeline.md) | Generate → ledger → analytics → checks → API → snapshots → screen; how to trace any number |
 | 4 | [cost.md](cost.md) | Free-tier limits and why it can't bill |
-| 5 | [adr/](adr/README.md) | Decisions made during the build and why |
+| 5 | [scaling.md](scaling.md) | What changes at 50,000 SKUs: measured throughput, what survives, what replaces the rest |
+| 6 | [adr/](adr/README.md) | Decisions made during the build and why |
 
 Reference, not reading: [data-dictionary.md](data-dictionary.md) (every table and column, generated) · [local-dev.md](local-dev.md) (run the stack and the tests).
 

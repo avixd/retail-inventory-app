@@ -40,6 +40,28 @@ Models are **chosen** on the weeks before a 16-week holdout and **scored** once 
 - Error by weeks ahead: 38.0% one week out, 43-50% at 5-8 weeks.
 - Both methods under-forecast by ~6%.
 
+## Validation on real data (M5, Walmart)
+
+The same forecasting code, unchanged, on real demand: the M5 competition data, 30,490 Walmart item-store series (foods, household, hobbies; 10 stores in 3 states). Same protocol as above: weekly, the last 104 weeks per series, models chosen before a 16-week holdout and scored once on it. 30,230 series had enough history to score. Method and reproduction: `scripts/m5/` in the backend repository.
+
+| Method, 16-week holdout, weekly WAPE | Test window (last 16 weeks) | Confirmation window (earlier, separate) |
+|---|---|---|
+| **This engine (per-series model selection)** | **45.3%** | **48.0%** |
+| Seasonal naive (same week last year) | 61.7% | |
+| Last week | 46.2% | 50.8% |
+| 4-week moving average | 42.4% | 47.3% |
+| Engine with the 4-week average added as a candidate | 45.4% | 48.2% |
+| Combination: median of SES, 4-week average, last week | 41.2% | 45.7% |
+
+What this shows:
+
+- **The engine beats the seasonal-naive baseline on real data, by 26%,** and is less biased (−3.6% vs −11.4%). It beats the baseline in every category (44-49% WAPE) and every ABC/XYZ class, from 33% WAPE for steady A items to 79% for erratic C items.
+- **A plain 4-week moving average beats it.** So does a simple combination of three methods, in both windows: **9% and 5% less error**. Adding the moving average as one more candidate does not help. The weakness is per-series *selection*: four back-test origins are too few to pick a winner reliably, so the engine picks simple exponential smoothing for 70% of series and sometimes picks wrong. This is the well-known result that combining forecasts usually beats selecting one.
+- **The holdout protocol earns its place:** on M5 the selection back-test (42.7%) overstated the holdout error (45.3%) by 2.6 points.
+- **Not comparable with the M5 leaderboard.** The competition scored 28 days of daily forecasts with a weighted scaled error across 12 aggregation levels. This is weekly WAPE at item-store level.
+
+**Recommended next change (not made):** replace per-series selection with a combination, and confirm on the simulated data first. The simulation has stronger seasonality than M5, where the seasonal models the median leaves out may matter more.
+
 ## Does following it pay? The policy replay
 
 Over the 182 days to 31 Oct 2026, on identical demand:
@@ -62,6 +84,7 @@ Three fill rates, reconciled: the **modelled** rate (99.75%) is a formula that a
 - **Erratic demand (Z):** forecasts are poor, and on BZ the baseline wins. Treat Z positions as safety-stock problems, not forecasting problems.
 - **New products** with under 24 weeks of history get no holdout score; those with under a season fall back to recent averages.
 - **Not modelled:** price elasticity, cannibalisation, supplier minimum order values, truck fill, budget limits, shelf-life, size curves within a style.
+- **Per-series model selection is noisy.** On real Walmart data a simple combination beat it in two separate windows (above).
 - **Replenishment uses trailing averages, not the forecasts.** Feeding forecasts into the reorder point is the obvious next step and is not done.
 - **The DC lost-sale cost is an upper bound.** A DC shortage is valued like a lost store sale.
 

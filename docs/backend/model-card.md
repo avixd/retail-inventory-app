@@ -1,0 +1,72 @@
+# Model card: forecasting, replenishment and the policy replay
+
+One page on what the analytics do, on what data, how well, where they fail, and when not to use them. Figures are for the 31 Oct 2026 month-end unless stated. **All data is simulated.**
+
+## What it does
+
+| Engine | Method | Output |
+|---|---|---|
+| Classification | ABC on trailing 12-month revenue (80/15/5%); XYZ on the coefficient of variation of 26 weeks of demand (X < 0.5 ≤ Y ≤ 1.0 < Z) | Class per SKU; sets the target service level (A 98%, B 95%, C 90%) |
+| Forecasting | Per store × SKU, weekly. Candidates: seasonal naive, simple exponential smoothing, damped additive Holt-Winters (52-week season), Croston-SBA for intermittent series. Promotions modelled as a lift on base demand. Trained on demand = sales + lost sales | 8-week forecast with an 80% interval |
+| Replenishment | Continuous review. Safety stock = z × √(L·σ<sub>d</sub>² + d̄²·σ<sub>L</sub>²) from 91 days of demand and the supplier's actual lead times; reorder point = d̄·L + safety stock, never below a store's display minimum; order = max(EOQ, back to the reorder point plus a week), rounded to pack size | Order recommendation per position |
+| Policy replay | Same simulated demand, two policies: the business's rule of thumb vs this engine, over the 182 days before each month-end | Contribution, inventory, fill and stock-out difference |
+
+## Data
+
+- **Simulated, not real.** A seeded, deterministic simulation of a Canadian specialty retailer: 60 SKUs in 6 departments, 3 DCs, 5 stores, 12 suppliers, 24 months to 31 Oct 2026. Demand has weekday and seasonal patterns, holidays, promotions, trend, product-level weekly shocks (50% steady, 32% variable, 18% erratic SKUs), and gamma-Poisson daily noise. Suppliers have realistic lateness, partial deliveries and defects. Costs rise yearly; prices follow with partial pass-through.
+- **Calibrated to public benchmarks** so the economics are plausible ([ADR 0014](adr/0014-holdout-calibration-policy-replay.md)):
+
+| Measure | This simulation | Benchmark |
+|---|---|---|
+| Gross margin | ~40% blended (electronics, grocery ~23-31%; apparel ~49-56%) | Apparel 56.9%, general electronics 26.8% (NYU Stern / Damodaran, Jan 2026) |
+| Inventory turns | 4.9 (75 days of supply) | Specialty apparel ~4.4; apparel 3-6, consumer electronics 5-8 (published sector ranges) |
+| GMROI | 3.3× | Rule of thumb ~2-3; sector averages ~1.9 (footwear) to ~3.4 (pet supplies) |
+
+The first version priced every department at 2.2-2.8× cost and turned stock ~7.5 times a year, giving a GMROI near 10×. It is recalibrated, not explained away.
+
+## Accuracy: the holdout
+
+Models are **chosen** on the weeks before a 16-week holdout and **scored** once on the holdout, which selection never saw. That is the only accuracy this project quotes.
+
+| | Chosen models | Seasonal naive (same week last year) |
+|---|---|---|
+| **WAPE, 16-week holdout, 300 store series** | **43.5%** | 51.5% |
+| Bias (positive = over-forecasting) | −5.8% | −5.7% |
+| WAPE on the selection back-test (optimistic, not quoted) | 42.3% | 52.9% |
+
+- The chosen models remove about **16% of the baseline's error** on the holdout. The previously published figure (41.4% vs 52.7%) came from the selection back-test and overstated the gain.
+- Across the 12 month-ends the holdout gain ranges from **4%** (Nov 2025, with only one season of history) to **18%**.
+- **The baseline does better on 47 of 300 series,** and on the BZ class as a whole (5 series: 149.7% vs 84.1%). Error is highest on erratic (Z) demand at every revenue level: 92-150% WAPE.
+- Error by weeks ahead: 38.0% one week out, 43-50% at 5-8 weeks.
+- Both methods under-forecast by ~6%.
+
+## Does following it pay? The policy replay
+
+Over the 182 days to 31 Oct 2026, on identical demand:
+
+| | Business rule of thumb | This engine | Difference |
+|---|---|---|---|
+| Contribution (margin − holding − ordering) | $2.65M | $2.72M | **+$66k (≈ +$133k a year)** |
+| Average inventory at cost | $1.73M | $1.36M | **$378k less (−22%)** |
+| Margin lost to stock-outs | $145k | $101k | $44k kept |
+| Unit fill (sold ÷ demand) | 95.1% | 97.2% | +2.1 pts |
+| Store-days out of stock | 2.5% | 1.5% | −1.1 pts |
+| Ordering cost | | | $25k more (smaller, more frequent orders) |
+
+The engine wins in all 12 replay windows: +$52k to +$93k contribution and $236k-$439k less inventory per 182 days.
+
+Three fill rates, reconciled: the **modelled** rate (99.75%) is a formula that assumes the policy is followed exactly, demand over the lead time is normal, and orders are the economic quantity. The **replayed** rate (97.2%) runs the same policy day by day with real lead-time variability and partial deliveries. The **observed** rate (95.1%) is the business as it runs today. Only the last two are outcomes.
+
+## Failure cases
+
+- **Erratic demand (Z):** forecasts are poor, and on BZ the baseline wins. Treat Z positions as safety-stock problems, not forecasting problems.
+- **New products** with under 24 weeks of history get no holdout score; those with under a season fall back to recent averages.
+- **Not modelled:** price elasticity, cannibalisation, supplier minimum order values, truck fill, budget limits, shelf-life, size curves within a style.
+- **Replenishment uses trailing averages, not the forecasts.** Feeding forecasts into the reorder point is the obvious next step and is not done.
+- **The DC lost-sale cost is an upper bound.** A DC shortage is valued like a lost store sale.
+
+## When not to use it
+
+- **As a savings estimate for a real retailer.** The replay proves the engine works on demand that behaves like this simulation's. Real demand, real supplier behaviour and planner overrides will change the size of the effect, possibly its sign. Run it on your own history first.
+- For fashion or seasonal one-shot buys (no replenishment cycle), perishables, or made-to-order items.
+- Anywhere a single SKU-location decision is large enough to deserve a planner's judgement: the engine has no override workflow.

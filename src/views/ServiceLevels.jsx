@@ -31,7 +31,8 @@ function useDataset() {
 }
 
 export default function ServiceLevels({ viewLabel }) {
-  const { loading, files } = useMonthFiles(["replenishment.json"]);
+  const { loading, files } = useMonthFiles(["replenishment.json", "policy-replay.json"]);
+  const replay = files["policy-replay.json"];
   const dataset = useDataset();
   const [levels, setLevels] = useState(CURRENT_POLICY);
   const [focus, setFocus] = useState("A");
@@ -55,6 +56,12 @@ export default function ServiceLevels({ viewLabel }) {
       tone: Math.abs(saving) < 1 ? "#8aa0ac" : saving > 0 ? "#2e9e6b" : "#d0563f" },
   ];
   const f = classes[focus];
+  const products = dataset?.products ?? [];
+  const marginShare = products.length
+    ? products.reduce((sum, p) => sum + (p.unitPrice > 0 ? (p.unitPrice - p.unitCost) / p.unitPrice : 0), 0) / products.length : null;
+  const pts = Object.values(classes).map((c) => c.current);
+  const modelDemand = pts.reduce((sum, c) => sum + c.demand, 0);
+  const currentFill = modelDemand ? 1 - pts.reduce((sum, c) => sum + c.shortUnits, 0) / modelDemand : null;
   const curveData = f.curve.map((p) => ({
     level: `${(p.level * 100).toFixed(1)}%`, holding: Math.round(p.holding), lost: Math.round(p.lostMargin), total: Math.round(p.totalCost),
   }));
@@ -78,6 +85,34 @@ export default function ServiceLevels({ viewLabel }) {
           </div>
         ))}
       </div>
+
+      {replay?.available && (
+        <div className="chart-card" style={{ marginBottom: 16 }}>
+          <div className="chart-card__head">
+            <div>
+              <h4 className="chart-card__title">Three fill rates, reconciled</h4>
+              <p className="chart-card__sub">They measure different things. The gap between the first and the last is the cost of not following the policy.</p>
+            </div>
+          </div>
+          <div className="reconcile">
+            <div className="reconcile__item">
+              <div className="reconcile__val">{currentFill == null ? "–" : pct(currentFill, 1)}</div>
+              <div className="reconcile__label">Modelled: the policy, in theory</div>
+              <div className="reconcile__note">Normal-distribution formula, if the current policy were followed exactly with economic order quantities. Optimistic by construction.</div>
+            </div>
+            <div className="reconcile__item">
+              <div className="reconcile__val">{pct(replay.engine.unitFill, 1)}</div>
+              <div className="reconcile__label">Replayed: the policy, in practice</div>
+              <div className="reconcile__note">The same policy run day by day on {replay.days} days of simulated demand, with real lead-time variability and partial deliveries.</div>
+            </div>
+            <div className="reconcile__item">
+              <div className="reconcile__val">{pct(replay.business.unitFill, 1)}</div>
+              <div className="reconcile__label">Observed: how the business runs today</div>
+              <div className="reconcile__note">Units sold ÷ demand under the business's own rule of thumb. Store-days ending at zero stock: {pct(replay.business.stockoutDayRate, 1)}.</div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="chart-card" style={{ marginBottom: 16 }}>
         <div className="chart-card__head">
@@ -147,9 +182,9 @@ export default function ServiceLevels({ viewLabel }) {
           <li><b>Safety stock</b> = z × σ<sub>LT</sub>, with σ<sub>LT</sub> = √(L·σd² + d̄²·σL²) from each position's last 91 days of demand and the supplier's actual lead times.</li>
           <li><b>Expected units short</b> per year = (annual demand ÷ order quantity) × σ<sub>LT</sub> × G(z), where G is the standard normal loss function.</li>
           <li><b>Cost</b> = safety stock × unit cost × 25% a year (the holding rate the order quantities use) + units short × unit gross margin. The minimum sits where 1 − Φ(z) = holding cost ÷ (cycles × margin).</li>
-          <li><b>Why higher service pays here:</b> gross margin is about 58% of price, so a lost sale costs far more than holding one more unit for a year.</li>
+          <li><b>Why higher service pays here:</b> gross margin averages {marginShare == null ? "–" : pct(marginShare, 0)} of price across the range, so a lost sale costs more than holding one more unit for a year.</li>
           <li><b>Assumptions:</b> the recommended policy is actually followed; lead-time demand is roughly normal; a DC shortage is costed like a lost sale (an upper bound).</li>
-          <li><b>Policy-compliance gap:</b> the modelled fill rate assumes this policy; the store stock-out rate on the Executive Summary reflects how the business is replenishing today.</li>
+          <li><b>Why the modelled fill rate is so high:</b> it assumes the policy is followed exactly, demand over the lead time is normal, and orders are the economic quantity. The replayed and observed rates above drop those assumptions.</li>
         </ul>
       </details>
     </>

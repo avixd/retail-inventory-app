@@ -1,6 +1,8 @@
 /**
  * Demand Forecast: how good are the forecasts, and what do they say?
- * Back-tested accuracy of the chosen models vs the seasonal-naive baseline,
+ * Headline accuracy is measured on a 16-week HOLDOUT that model selection never
+ * saw (the selection back-test score is shown too, labelled as optimistic), by
+ * horizon and by ABC/XYZ class, including where the naive baseline wins;
  * a per-SKU chart of 26 weeks of actual network demand and the 8-week forecast
  * with its 80% interval, the model mix, and the hardest SKUs to forecast.
  * Files: forecast-accuracy.json, forecast-network.json (per month-end).
@@ -8,7 +10,7 @@
 import { useMemo, useState } from "react";
 import { Target, Gauge, TrendingDown, Layers, Info } from "lucide-react";
 import ViewHead from "../components/ViewHead";
-import { ForecastViz } from "../components/Charts";
+import { ForecastViz, LineViz, PALETTE } from "../components/Charts";
 import { PRODUCTS } from "../data/inventory";
 import { useMonthFiles, itemsOf } from "../data/useMonthFiles";
 
@@ -44,21 +46,27 @@ export default function DemandForecast({ viewLabel }) {
   if (!acc) return <><ViewHead viewLabel={viewLabel} title="Demand Forecast" /><p className="empty-note">Forecast data isn't published for this month.</p></>;
 
   const skuAcc = bySku.find((r) => r.sku === sku);
-  const gain = acc.baselineWape && acc.chosenWape != null ? 1 - acc.chosenWape / acc.baselineWape : null;
+  const ho = acc.holdout;
+  const hoGain = ho?.baselineWape && ho?.chosenWape != null ? 1 - ho.chosenWape / ho.baselineWape : null;
   const hardest = [...bySku].sort((a, b) => (b.chosenWape ?? 0) - (a.chosenWape ?? 0)).slice(0, 8);
   const kpis = [
-    { icon: Target, label: "Forecast error (WAPE), chosen models", val: pct(acc.chosenWape), tone: "#1a6790" },
-    { icon: Gauge, label: "Baseline error: same week last year", val: pct(acc.baselineWape), tone: "#8aa0ac" },
-    { icon: TrendingDown, label: "Error removed vs baseline", val: gain == null ? "–" : `${(gain * 100).toFixed(0)}%`, tone: "#2e9e6b" },
-    { icon: Layers, label: "Store series forecast", val: acc.series, tone: "#7a5cc4" },
+    { icon: Target, label: `Forecast error (WAPE) on a ${ho?.weeks ?? 16}-week holdout`, val: pct(ho?.chosenWape), tone: "#1a6790" },
+    { icon: Gauge, label: "Baseline on the same weeks: same week last year", val: pct(ho?.baselineWape), tone: "#8aa0ac" },
+    { icon: TrendingDown, label: "Error removed vs baseline (holdout)",
+      val: hoGain == null ? "–" : `${hoGain >= 0 ? "" : "−"}${Math.abs(hoGain * 100).toFixed(0)}%`, tone: hoGain != null && hoGain < 0 ? "#d0563f" : "#2e9e6b" },
+    { icon: Layers, label: "Series where the baseline did better", val: ho ? `${ho.seriesNaiveBetter} of ${ho.series}` : "–", tone: "#7a5cc4" },
   ];
+  const horizon = (ho?.byHorizon ?? []).map((r) => ({
+    week: `+${r.horizon}`, chosen: r.chosenWape == null ? null : +(r.chosenWape * 100).toFixed(1),
+    baseline: r.baselineWape == null ? null : +(r.baselineWape * 100).toFixed(1),
+  }));
 
   return (
     <>
       <ViewHead
         viewLabel={viewLabel}
         title="Demand Forecast"
-        desc="Weekly demand forecasts for every SKU at every store, chosen by back-test and judged against a simple baseline."
+        desc="Weekly demand forecasts for every SKU at every store. Accuracy is measured on the last 16 weeks, which played no part in choosing the models."
       />
 
       <div className="kpi-status-row">
@@ -84,7 +92,7 @@ export default function DemandForecast({ viewLabel }) {
             <div>
               <h4 className="chart-card__title">{headline}</h4>
               <p className="chart-card__sub">
-                In promotion weeks the back-tested error is <b>{pct(p.weeksWape)}</b> with the promotion lift, against{" "}
+                In promotion weeks the selection back-test error is <b>{pct(p.weeksWape)}</b> with the promotion lift, against{" "}
                 <b>{pct(p.weeksWapeNoLift)}</b> without it.
                 {p.medianLift != null && (
                   <> The estimated lift is consistent: a typical 20% discount raises demand by about{" "}
@@ -102,7 +110,7 @@ export default function DemandForecast({ viewLabel }) {
           <div>
             <h4 className="chart-card__title">{name(sku)} · network demand and 8-week forecast</h4>
             <p className="chart-card__sub">
-              Units per week across all stores (sold + lost to stock-outs). Back-test error for this SKU:
+              Units per week across all stores (sold + lost to stock-outs). Selection back-test error for this SKU (optimistic):
               {" "}<b>{pct(skuAcc?.chosenWape)}</b> vs baseline {pct(skuAcc?.baselineWape)}.
             </p>
           </div>
@@ -118,11 +126,52 @@ export default function DemandForecast({ viewLabel }) {
         <ForecastViz data={series} />
       </div>
 
+      {ho && (
+        <div className="chart-grid" style={{ marginBottom: 16 }}>
+          <div className="chart-card">
+            <div className="chart-card__head">
+              <div>
+                <h4 className="chart-card__title">Holdout error by weeks ahead</h4>
+                <p className="chart-card__sub">WAPE, %. Lower is better. Error is lowest one week out and higher further out.</p>
+              </div>
+            </div>
+            <LineViz data={horizon} xKey="week" height={220} series={[
+              { key: "chosen", name: "Chosen models", color: PALETTE.teal },
+              { key: "baseline", name: "Same week last year", color: PALETTE.red },
+            ]} />
+          </div>
+          <div className="chart-card">
+            <div className="chart-card__head">
+              <div>
+                <h4 className="chart-card__title">Holdout error by ABC/XYZ class</h4>
+                <p className="chart-card__sub">A = top 80% of revenue; X = steady demand, Z = erratic. Rows marked are where the baseline wins.</p>
+              </div>
+            </div>
+            <div className="table-wrap">
+              <table className="table">
+                <thead><tr><th>Class</th><th className="num-cell">Series</th><th className="num-cell">Chosen</th><th className="num-cell">Baseline</th><th>Better</th></tr></thead>
+                <tbody>
+                  {ho.byClass.map((c) => (
+                    <tr key={c.abc + c.xyz}>
+                      <td style={{ fontWeight: 700 }}>{c.abc}{c.xyz}</td>
+                      <td className="num-cell">{c.series}</td>
+                      <td className="num-cell">{pct(c.chosenWape)}</td>
+                      <td className="num-cell">{pct(c.baselineWape)}</td>
+                      <td>{c.naiveWins ? <span className="pill pill--danger">Baseline</span> : <span className="pill pill--success">Chosen</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="chart-grid" style={{ marginBottom: 16 }}>
         <div className="chart-card">
           <div className="chart-card__head"><h4 className="chart-card__title">Which model wins, and how often</h4></div>
           <table className="table">
-            <thead><tr><th>Model</th><th className="num-cell">Series chosen</th><th className="num-cell">Error (WAPE)</th></tr></thead>
+            <thead><tr><th>Model</th><th className="num-cell">Series chosen</th><th className="num-cell">Selection error*</th></tr></thead>
             <tbody>
               {[...acc.byModel].sort((a, b) => b.seriesChosen - a.seriesChosen).map((m) => (
                 <tr key={m.model}>
@@ -135,7 +184,7 @@ export default function DemandForecast({ viewLabel }) {
           </table>
         </div>
         <div className="chart-card">
-          <div className="chart-card__head"><h4 className="chart-card__title">Hardest SKUs to forecast</h4></div>
+          <div className="chart-card__head"><h4 className="chart-card__title">Hardest SKUs to forecast (selection back-test)</h4></div>
           <table className="table">
             <thead><tr><th>SKU</th><th>Product</th><th className="num-cell">Chosen</th><th className="num-cell">Baseline</th></tr></thead>
             <tbody>
@@ -156,7 +205,8 @@ export default function DemandForecast({ viewLabel }) {
         <summary><Info size={14} style={{ verticalAlign: "-2px" }} /> How the forecasts are made and judged</summary>
         <ul>
           <li><b>Demand, not sales:</b> each store series is units sold <i>plus units lost to stock-outs</i>, so an empty shelf isn't mistaken for low demand.</li>
-          <li><b>Model choice:</b> four candidates per series, each scored on a rolling-origin back-test (4 past origins × 8 weeks ahead); the lowest error wins.</li>
+          <li><b>Model choice:</b> four candidates per series, each scored on a rolling-origin back-test (4 origins × 8 weeks ahead) on the weeks <i>before</i> the holdout; the lowest error wins.</li>
+          <li><b>Holdout (the headline):</b> the last 16 weeks, never used to choose a model. The chosen model and the baseline each forecast them from 2 origins, trained only on earlier data. *The selection error ({pct(acc.chosenWape)} for the chosen models) is optimistic: the winner of several noisy scores looks better than it is. Only the holdout is quoted.</li>
           <li><b>Error (WAPE):</b> sum of |forecast − actual| ÷ sum of actual, weighted across series by 52-week demand. Lower is better.</li>
           <li><b>Baseline:</b> "same week last year". A forecast that can't beat it isn't adding value; the table shows where that happens.</li>
           <li><b>Network view:</b> store forecasts are summed; the 80% band combines store uncertainty assuming independent errors.</li>

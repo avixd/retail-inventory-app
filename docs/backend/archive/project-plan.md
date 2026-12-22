@@ -1,5 +1,7 @@
 # Backend project plan
 
+> **Archived design-era document.** Not maintained; may not match what was built. See [archive/README.md](../README.md).
+
 Status: **build in progress** · Updated: 02/11/2026 · Scope: Phases 1 and 2
 
 Sequencing, acceptance criteria and documentation steps for building the backend described in [high-level-design.md](high-level-design.md) and [low-level-design.md](low-level-design.md).
@@ -9,7 +11,7 @@ Sequencing, acceptance criteria and documentation steps for building the backend
 | Milestone | State | Evidence / what's left |
 |---|---|---|
 | M0.1 Design | ✔ Done | Option analysis, HLD, LLD, this plan |
-| M0.3 Scaffolding + CI | ✔ Pushed | Published to the private `retail-inventory-backend` repo 02/11/2026 ([ADR 0006](adr/0006-private-backend-repo.md)); stack verified end to end locally on Postgres 16 |
+| M0.3 Scaffolding + CI | ✔ Pushed | Published to the private `retail-inventory-backend` repo 02/11/2026 ([ADR 0006](../adr/0006-private-backend-repo.md)); stack verified end to end locally on Postgres 16 |
 | M1 Schema, roles, migrations | ✔ Code done | 3 migrations + role guard; verified by CI end-to-end job |
 | M2 Generator | ✔ Done, tested | 16 tests pass: determinism, ledger/bin reconciliation, calendar, supplier calibration, save-reload-continue equivalence |
 | M3 Read API | ✔ Code done | 22 endpoints, unit + integration tests; integration runs in CI |

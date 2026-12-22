@@ -74,7 +74,7 @@ function classAt(positions, s) {
     lostMargin += short * p.margin;
     demand += p.demand;
   }
-  return { level: s, ssValue, holding, shortUnits, lostMargin, totalCost: holding + lostMargin,
+  return { level: s, ssValue, holding, shortUnits, lostMargin, totalCost: holding + lostMargin, demand,
     fillRate: demand ? 1 - shortUnits / demand : 1, positions: positions.length };
 }
 

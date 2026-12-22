@@ -23,3 +23,5 @@ Two views computed in the browser from the published month files, with no new ba
 - The modelled fill rate (~99.8%) assumes the statistical policy is followed; the actual stock-out rate (~5%) reflects how the simulated business replenishes today. That **policy-compliance gap** is shown, not hidden.
 - Assumes normal lead-time demand, lost sales (no backorders), and costs a DC shortage like a lost sale (upper bound). DPO is contractual, not observed payment behaviour.
 - A production version would move the maths server-side and add multi-echelon optimisation (improvement plan R9).
+
+> **Update (17/12/2026):** the ~58% gross margin and the fill-rate comparison above describe the pre-calibration data. After [ADR 0014](0014-holdout-calibration-policy-replay.md) gross margin is about 40%, and the Service Levels view shows the modelled, replayed and observed fill rates side by side.

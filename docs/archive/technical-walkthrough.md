@@ -1,12 +1,14 @@
 # Technical walkthrough
 
+> **Archived design-era document.** Written for the original nine-view static app; not maintained and may not match what was built. Current docs: [architecture](../architecture.md), [model card](../backend/model-card.md).
+
 This document walks through the solution stage by stage: first the foundation the whole app is built on, then each of the nine original views and the logic behind it, then the shared building blocks. The aim is that anyone reading the code can see *why* each piece exists, not just what it does.
 
 ## Stage 0 — Foundation: model the domain once
 
 Before any screen was built, the domain was modelled in `src/data/inventory.js`. This is the decision everything else rests on. Rather than scatter mock data through components, the app defines one internally consistent set of entities (warehouses, suppliers, products, stock, bins, POs, invoices, transfers, movements, GRNs) and a library of pure selector functions over them.
 
-The payoff shows up everywhere downstream: every number on every screen traces back to one function, the views stay thin, and changing a rule (say, the reorder logic or a supplier weight) is a one-line edit in a single file rather than a hunt through the UI. See [architecture.md](architecture.md) for the full entity and selector catalogue.
+The payoff shows up everywhere downstream: every number on every screen traces back to one function, the views stay thin, and changing a rule (say, the reorder logic or a supplier weight) is a one-line edit in a single file rather than a hunt through the UI. See [architecture.md](../architecture.md) for the full entity and selector catalogue.
 
 ## Stage 1 — Application shell and navigation
 
@@ -16,7 +18,7 @@ There is no router library. For a single-user dashboard with self-contained scre
 
 ## Stage 2 — The nine original views
 
-> The app now has 16 views. This page covers the original nine; the Executive Summary, planning and finance views are described in the [KPI definitions](backend/metrics.md) and [ADR 0013](backend/adr/0013-decision-tools.md).
+> The app now has 16 views. This page covers the original nine; the Executive Summary, planning and finance views are described in the [KPI definitions](../backend/metrics.md) and [ADR 0013](../backend/adr/0013-decision-tools.md).
 
 ### Inventory Overview
 

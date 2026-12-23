@@ -40,7 +40,7 @@ The forecast is **scored** once on a 16-week holdout at the end of the history, 
 - Across the 12 month-ends the holdout gain ranges from **3%** (Nov 2025, with only one season of history) to **23%**.
 - **The baseline does better on 32 of 300 series,** and on the BZ class as a whole (5 series: 130.7% vs 81.4%). Error is highest on erratic (Z) demand at every revenue level: 97-131% WAPE, against 28-35% for steady (X) items.
 - Error by weeks ahead: 38.4% one week out, 41-49% at 5-8 weeks.
-- Both the forecast and the baseline under-forecast by about 6%.
+- Both the forecast and the baseline under-forecast by about 6% on the holdout (−6.5% for the forecast). That misses the ±5% bias target in the [KPI catalogue](metrics.md); the back-test before it shows −0.9%, so the gap appears in the most recent weeks. Safety stock absorbs some of it, but it is the first thing to fix.
 
 ## Validation on real data (M5, Walmart)
 
@@ -76,9 +76,12 @@ Over the 182 days to 31 Oct 2026, on identical demand:
 | Margin lost to stock-outs | $145k | $101k | $44k kept |
 | Unit fill (sold ÷ demand) | 95.1% | 97.2% | +2.1 pts |
 | Store-days out of stock | 2.5% | 1.5% | −1.1 pts |
-| Ordering cost | | | $25k more (smaller, more frequent orders) |
+| Purchase orders placed | 296 | 631 | **2.1× as many** (smaller, more frequent orders) |
+| Ordering cost | $31k | $56k | $25k more, counted in contribution |
 
 The engine wins in all 12 replay windows: +$52k to +$93k contribution and $236k-$439k less inventory per 182 days.
+
+**The cost a buyer feels:** the engine roughly doubles the number of purchase orders. Their fixed cost ($75 per purchase order, $10 per store transfer) is in the contribution figure, but the buying team's time is not modelled beyond that fixed cost. A real rollout would want order minimums or a review cycle that batches orders by supplier, and that would give back part of the inventory saving.
 
 Three fill rates, reconciled: the **modelled** rate (99.75%) is a formula that assumes the policy is followed exactly, demand over the lead time is normal, and orders are the economic quantity. The **replayed** rate (97.2%) runs the same policy day by day with real lead-time variability and partial deliveries. The **observed** rate (95.1%) is the business as it runs today. Only the last two are outcomes.
 

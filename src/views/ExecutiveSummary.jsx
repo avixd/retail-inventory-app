@@ -12,7 +12,8 @@ import {
   Wallet, TriangleAlert, PackageX, TrendingUp, Handshake, ReceiptText, ArrowRight, Info,
 } from "lucide-react";
 import ViewHead from "../components/ViewHead";
-import { LineViz, PALETTE } from "../components/Charts";
+import { LineViz } from "../components/Charts";
+import { PALETTE } from "../components/palette";
 import { CAD } from "../data/inventory";
 import { useDataStatus } from "../data/useDataStatus";
 import { snapshotFile } from "../data/dataSource";

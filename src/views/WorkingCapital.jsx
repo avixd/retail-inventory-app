@@ -7,7 +7,8 @@
  */
 import { Banknote, Handshake, Building2, CalendarClock, Info } from "lucide-react";
 import ViewHead from "../components/ViewHead";
-import { LineViz, PALETTE } from "../components/Charts";
+import { LineViz } from "../components/Charts";
+import { PALETTE } from "../components/palette";
 import { CAD } from "../data/inventory";
 import { useMonthFiles, itemsOf } from "../data/useMonthFiles";
 import { workingCapital } from "../data/planning";

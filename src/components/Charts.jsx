@@ -201,26 +201,28 @@ export function ParetoViz({ data, xKey, barKey, lineKey, barName, lineName, heig
   );
 }
 
+/* Scatter tooltip: declared outside the chart so it is not re-created on every render. */
+function ScatterTip({ active, payload, xName, yName }) {
+  if (!active || !payload?.length) return null;
+  const d = payload[0].payload;
+  return (
+    <div style={{ background: "#fff", border: "1px solid #dce3e8", borderRadius: 10, boxShadow: "0 6px 20px rgba(15,27,34,.12)", fontSize: 12, padding: "8px 12px" }}>
+      <div style={{ fontWeight: 700, color: "#0f1b22", marginBottom: 2 }}>{d.name}</div>
+      <div>{yName}: <b>{d.y}</b></div>
+      <div>{xName}: <b>{d.xLabel ?? d.x}</b></div>
+    </div>
+  );
+}
+
 /* ---------- Scatter quadrant (points: {x, y, name, color, xLabel}) ---------- */
 export function ScatterViz({ points, xName = "Spend", yName = "Score", yDomain = [40, 100], refX, refY, xTickFmt, height = 300 }) {
-  const Tip = ({ active, payload }) => {
-    if (!active || !payload?.length) return null;
-    const d = payload[0].payload;
-    return (
-      <div style={{ background: "#fff", border: "1px solid #dce3e8", borderRadius: 10, boxShadow: "0 6px 20px rgba(15,27,34,.12)", fontSize: 12, padding: "8px 12px" }}>
-        <div style={{ fontWeight: 700, color: "#0f1b22", marginBottom: 2 }}>{d.name}</div>
-        <div>{yName}: <b>{d.y}</b></div>
-        <div>{xName}: <b>{d.xLabel ?? d.x}</b></div>
-      </div>
-    );
-  };
   return (
     <ResponsiveContainer width="100%" height={height}>
       <ScatterChart margin={{ top: 10, right: 16, left: 6, bottom: 8 }}>
         <CartesianGrid strokeDasharray="3 3" stroke={PALETTE.grid} />
         <XAxis type="number" dataKey="x" name={xName} {...axisProps} tickFormatter={xTickFmt} />
         <YAxis type="number" dataKey="y" name={yName} domain={yDomain} {...axisProps} width={40} />
-        <Tooltip content={<Tip />} cursor={{ strokeDasharray: "3 3" }} />
+        <Tooltip content={<ScatterTip xName={xName} yName={yName} />} cursor={{ strokeDasharray: "3 3" }} />
         {refX != null && <ReferenceLine x={refX} stroke="#c4d0d8" strokeDasharray="4 4" />}
         {refY != null && <ReferenceLine y={refY} stroke="#c4d0d8" strokeDasharray="4 4" />}
         <Scatter data={points} fill={PALETTE.teal}>

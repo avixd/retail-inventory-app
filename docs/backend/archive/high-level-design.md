@@ -1,10 +1,10 @@
 # High-level design and requirements
 
+> **Archived design-era document.** Not maintained; may not match what was built. See [archive/README.md](../README.md).
+
 Status: **draft for review** · Date: 02/11/2026 · Scope: Phases 1 and 2
 
 This document says *what* the backend must do and *how the pieces fit*. Table definitions, endpoint contracts and formulas are in [low-level-design.md](low-level-design.md); sequencing is in [project-plan.md](project-plan.md); the platform decision is in [option-analysis.md](option-analysis.md).
-
-> **Deployment status:** the database and API below are built and tested in a private repository, but **have not been deployed**. The public site runs entirely on exported JSON snapshots. Neon and Render are the planned hosts, so wording about a live API describes the design.
 
 ## 1. Context
 
@@ -41,9 +41,9 @@ The system exists to answer the questions a retail inventory and procurement tea
 | FR-01 | Store retail master and transactional data in Postgres: locations, suppliers, product hierarchy, stock movements, bins, purchase orders and lines, goods receipts, transfers, supplier invoices, daily sales | BR-01 to BR-05 |
 | FR-02 | Derive stock on hand from an append-only movement ledger, not from a stored balance | BR-01 |
 | FR-03 | Generate 24 months of realistic synthetic history (two full seasonal cycles, the minimum for weekly seasonal forecasting), with seasonality, promotions, Canadian holidays and lead-time variability, from a seeded, repeatable generator | All |
-| FR-04 | ~~Advance the data by one simulated day every night~~ **Superseded 03/11/2026** ([ADR 0007](adr/0007-frozen-dataset-cut-off.md)): data is frozen at a cut-off date; advancing it is a manual, deliberate release | All |
+| FR-04 | ~~Advance the data by one simulated day every night~~ **Superseded 03/11/2026** ([ADR 0007](../adr/0007-frozen-dataset-cut-off.md)): data is frozen at a cut-off date; advancing it is a manual, deliberate release | All |
 | FR-05 | Expose read-only JSON endpoints covering everything the nine existing views display, with filtering and pagination | BR-01 to BR-05 |
-| FR-06 | Publish static JSON snapshots with the front end: twelve month-ends up to the cut-off, built offline by `scripts/release-data.sh` ([ADR 0008](adr/0008-month-end-history-snapshots.md)) | NFR-04 |
+| FR-06 | Publish static JSON snapshots with the front end: twelve month-ends up to the cut-off, built offline by `scripts/release-data.sh` ([ADR 0008](../adr/0008-month-end-history-snapshots.md)) | NFR-04 |
 | FR-07 | Front end loads the snapshot first, then switches to live API data when available, and shows which source and as-of time is on screen | NFR-04 |
 | FR-08 | Front-end action buttons (raise PO, post GRN, create transfer) are visibly disabled as "view-only demo" in production | NFR-02 |
 | FR-09 | Admin write endpoints for POs, GRNs and transfers exist in code, are tested, and run only in local/dev environments | Engineering depth |
@@ -182,14 +182,14 @@ flowchart LR
     Q -->|no| X["stop: nothing is published"]
 ```
 
-Nothing runs on a schedule and nothing writes to a database when someone opens the site ([ADR 0007](adr/0007-frozen-dataset-cut-off.md), [ADR 0008](adr/0008-month-end-history-snapshots.md)). Full detail: [data-pipeline.md](data-pipeline.md).
+Nothing runs on a schedule and nothing writes to a database when someone opens the site ([ADR 0007](../adr/0007-frozen-dataset-cut-off.md), [ADR 0008](../adr/0008-month-end-history-snapshots.md)). Full detail: [data-pipeline.md](../data-pipeline.md).
 
 ## 8. Environments
 
 | Environment | Database | API | Purpose |
 |---|---|---|---|
 | Local | Neon `dev` branch (or optional local Postgres via Docker) | `uvicorn` on localhost, admin routes enabled | Development, including write paths |
-| CI | Throwaway `postgres:17` container per run ([ADR-0002](adr/0002-ci-postgres-service-container.md)) | In-process test client | Roles, migrations, seed, nightly run and API tests against real Postgres |
+| CI | Throwaway `postgres:17` container per run ([ADR-0002](../adr/0002-ci-postgres-service-container.md)) | In-process test client | Roles, migrations, seed, nightly run and API tests against real Postgres |
 | Production | Neon `main` branch | Render, admin routes disabled, read-only credential | Public demo |
 
 CI never touches Neon: every run builds a fresh database from the migrations, so the schema, roles and grants are proven from scratch each time.

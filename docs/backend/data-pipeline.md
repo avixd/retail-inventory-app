@@ -2,8 +2,6 @@
 
 **Reviewed:** 03/11/2026 · How every figure in the dashboard is produced, checked and published, and how to trace any number back to its source rows.
 
-> **Deployment status:** the database and API below are built and tested in a private repository, but **have not been deployed**. The public site runs entirely on exported JSON snapshots. Neon and Render are the planned hosts, so wording about a live API describes the design.
-
 ## 1. End to end
 
 ```mermaid
@@ -75,7 +73,7 @@ All eleven run inside the load's transaction, after the analytics, so a failure 
 | Replenishment | Service level by ABC class (A 98%, B 95%, C 90%); safety stock = z·√(L·σd² + d²·σL²); reorder point = d·L + SS; EOQ = √(2·D·S / H) | Product reorder points, reorder queue, sales at risk |
 | KPIs | Per site per month: turns, days of supply, GMROI, stock-out rate. Network: margin and COGS over store **and** DC inventory | Executive Summary, overview |
 
-Details and maths: [low-level-design.md §4](low-level-design.md).
+Details and maths: [low-level-design.md §4](archive/low-level-design.md).
 
 ## 4. Trace any number
 

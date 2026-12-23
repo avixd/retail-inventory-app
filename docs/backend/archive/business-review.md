@@ -1,5 +1,7 @@
 # Business review: what this is, why it matters, and an honest critique
 
+> **Archived design-era document.** Not maintained; may not match what was built. See [archive/README.md](../README.md).
+
 **Date:** 03/11/2026 · **Audience:** business stakeholders, hiring managers, reviewers · **Status:** MVP (Phase 1) live at [avixd.github.io/retail-inventory-app](https://avixd.github.io/retail-inventory-app/)
 
 ## 1. In one paragraph
@@ -33,9 +35,9 @@ A multi-site retailer's inventory decisions (what to reorder, where capital is t
 ## 4. Unique selling points
 
 1. **Decision-first, not chart-first.** The landing view states findings in sentences with a dollar figure and a "what to do next" link. Most inventory dashboards open on charts and leave the interpretation to the reader.
-2. **Defensible numbers.** Every figure traces to one function, one file, one SQL view ([data-pipeline.md §4](data-pipeline.md)), and the method is printed on the page. When the first version produced a flattering but wrong GMROI (75×, averaging stores and ignoring the DC stock behind them), the design caught it and replaced it with the network figure (~11×).
+2. **Defensible numbers.** Every figure traces to one function, one file, one SQL view ([data-pipeline.md §4](../data-pipeline.md)), and the method is printed on the page. When the first version produced a flattering but wrong GMROI (75×, averaging stores and ignoring the DC stock behind them), the design caught it and replaced it with the network figure (~11×).
 3. **Time travel without a database.** Twelve month-end states are rebuilt deterministically and shipped as static files. Reviewing "last quarter as it was" costs nothing, can't be altered, and needs no access control beyond the website.
-4. **Production-grade foundations at $0.** Least-privilege database roles, a read-only API, data-quality gates that roll back bad loads, CI on every change, a generated data dictionary, ADRs, and a breach-response playbook (security.md, [cost.md](cost.md)).
+4. **Production-grade foundations at $0.** Least-privilege database roles, a read-only API, data-quality gates that roll back bad loads, CI on every change, a generated data dictionary, ADRs, and a breach-response playbook (security.md, [cost.md](../cost.md)).
 5. **One model, many front ends.** The same analytics layer feeds the web app and is designed to feed Power BI, so the logic is written once.
 
 ## 5. What the concept implies

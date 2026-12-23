@@ -1,5 +1,7 @@
 # Decisions, assumptions and limitations
 
+> **Archived design-era document.** Written for the original nine-view static app; not maintained and may not match what was built. Current docs: [architecture](../architecture.md), [model card](../backend/model-card.md).
+
 This document is the honest account of the project: what was chosen and why, what was assumed, and — most importantly — where the approach stops. A demo that pretends to be a production system is worse than one that is clear about its boundaries.
 
 ## Tools used and why

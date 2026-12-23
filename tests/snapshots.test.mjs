@@ -44,7 +44,7 @@ test("index lists twelve month-ends, newest first, default = newest", () => {
 for (const month of index.months) {
   test(`${month}: complete, dated correctly, and computes cleanly`, () => {
     const extra = ["kpis.json", "meta.json", "manifest.json", "forecast-network.json", "forecast-accuracy.json",
-      "data-quality.json", "abc-xyz.json"];
+      "data-quality.json", "abc-xyz.json", "policy-replay.json"];
     for (const name of [...Object.values(FILES), ...extra]) {
       assert.ok(existsSync(new URL(`${month}/${name}`, DIR)), `${month}/${name} exists`);
     }
@@ -96,4 +96,21 @@ for (const month of index.months) {
 
 test("the root snapshot (used by older clients) matches the default month", () => {
   assert.equal(read("dataset.json").meta.asOf, index.default);
+});
+
+test("every month has a holdout accuracy and a fair policy replay", () => {
+  for (const month of index.months) {
+    const acc = read(`${month}/forecast-accuracy.json`);
+    assert.ok(acc.holdout && acc.holdout.series > 0, `${month}: holdout scored`);
+    assert.ok(acc.holdout.chosenWape > 0 && acc.holdout.baselineWape > 0, `${month}: holdout WAPE finite`);
+    assert.equal(acc.holdout.byHorizon.length, 8, `${month}: 8 horizons`);
+    const replay = read(`${month}/policy-replay.json`);
+    assert.ok(replay.available, `${month}: replay published`);
+    // Same demand in both arms: the only difference is the policy.
+    assert.equal(replay.business.demandUnits, replay.engine.demandUnits, `${month}: identical demand`);
+    for (const arm of [replay.business, replay.engine]) {
+      assert.equal(arm.soldUnits + arm.lostUnits, arm.demandUnits, `${month}: units balance`);
+      assert.ok(arm.gmroi > 0 && arm.gmroi < 8, `${month}: GMROI ${arm.gmroi} within a plausible retail range`);
+    }
+  }
 });

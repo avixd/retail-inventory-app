@@ -1,16 +1,16 @@
 # Low-level design
 
+> **Archived design-era document.** Not maintained; may not match what was built. See [archive/README.md](../README.md).
+
 Status: **as built (code complete, pending first deploy)** · Date: 02/11/2026 · Scope: Phases 1 and 2
 
-> **As-built changes.** The build refined this design in five places, each recorded as a decision: the API serves a front-end-shaped dataset so existing views switch over without rewrites ([ADR-0001](adr/0001-dataset-endpoint-and-in-place-hydration.md)); CI tests on a Postgres container rather than Neon branches ([ADR-0002](adr/0002-ci-postgres-service-container.md)); forecasting models are implemented in numpy with SES added and Croston limited to intermittent series ([ADR-0003](adr/0003-forecasting-in-numpy.md)); roles are created with SQL because console roles inherit `neon_superuser` (ADR-0004); simulator plans live in `ops`, not `core` ([ADR-0005](adr/0005-simulator-plans-outside-core.md)). Also: the product hierarchy column is `product_class` (`class` is an SQL keyword), the supplier fill rate is measured as **line fill** (share of PO lines delivered complete on first receipt), and the scorecard and KPIs are computed in SQL views rather than Python jobs. The sections below are updated to match.
+> **As-built changes.** The build refined this design in five places, each recorded as a decision: the API serves a front-end-shaped dataset so existing views switch over without rewrites ([ADR-0001](../adr/0001-dataset-endpoint-and-in-place-hydration.md)); CI tests on a Postgres container rather than Neon branches ([ADR-0002](../adr/0002-ci-postgres-service-container.md)); forecasting models are implemented in numpy with SES added and Croston limited to intermittent series ([ADR-0003](../adr/0003-forecasting-in-numpy.md)); roles are created with SQL because console roles inherit `neon_superuser` (ADR-0004); simulator plans live in `ops`, not `core` ([ADR-0005](../adr/0005-simulator-plans-outside-core.md)). Also: the product hierarchy column is `product_class` (`class` is an SQL keyword), the supplier fill rate is measured as **line fill** (share of PO lines delivered complete on first receipt), and the scorecard and KPIs are computed in SQL views rather than Python jobs. The sections below are updated to match.
 
 How each component in the [high-level design](high-level-design.md) is built: repository layout, database objects, the analytics maths, the API contract, pipeline jobs, front-end integration, CI/CD and testing. Requirement IDs (FR-xx, NFR-xx) refer to the HLD.
 
-> **Deployment status:** the database and API below are built and tested in a private repository, but **have not been deployed**. The public site runs entirely on exported JSON snapshots. Neon and Render are the planned hosts, so wording about a live API describes the design.
-
 ## 1. Repository layout
 
-Since 02/11/2026 the code is split across two repositories (see [ADR 0006](adr/0006-private-backend-repo.md)): the front end stays in the public `retail-inventory-app` repo so the existing Pages workflow keeps working, and everything below the API line (`backend/`, `pipeline/`, these docs, the backend workflows) lives in the private `retail-inventory-backend` repo. The tree below shows both, merged. Backend and pipeline are separate Python projects because they have different dependency footprints: the API must fit in 512 MB, the pipeline needs pandas and statsmodels.
+Since 02/11/2026 the code is split across two repositories (see [ADR 0006](../adr/0006-private-backend-repo.md)): the front end stays in the public `retail-inventory-app` repo so the existing Pages workflow keeps working, and everything below the API line (`backend/`, `pipeline/`, these docs, the backend workflows) lives in the private `retail-inventory-backend` repo. The tree below shows both, merged. Backend and pipeline are separate Python projects because they have different dependency footprints: the API must fit in 512 MB, the pipeline needs pandas and statsmodels.
 
 ```text
 /                              React front end (unchanged location)
@@ -54,7 +54,7 @@ Since 02/11/2026 the code is split across two repositories (see [ADR 0006](adr/0
 | Data access | SQLAlchemy 2.x Core + psycopg 3 | Core, not ORM: the API runs read queries against views, so an ORM adds weight without value |
 | Migrations | Alembic, hand-written SQL in each revision | Views, roles and grants are versioned like tables |
 | Rate limiting | slowapi | In-memory; fine for a single instance |
-| Pipeline maths | numpy, pandas | Forecasting models and Canadian holiday rules implemented in code ([ADR-0003](adr/0003-forecasting-in-numpy.md)); pipeline only, never in the API image |
+| Pipeline maths | numpy, pandas | Forecasting models and Canadian holiday rules implemented in code ([ADR-0003](../adr/0003-forecasting-in-numpy.md)); pipeline only, never in the API image |
 | Normal distribution | Python standard library `statistics.NormalDist` | Avoids pulling SciPy in for one function |
 | Lint / types | ruff, mypy | Enforced in CI |
 | Tests | pytest, httpx | Integration tests run against a Neon branch |
@@ -183,7 +183,7 @@ Weekly series per product × store (about 300 series), 8-week horizon.
 | Holt-Winters, additive, damped trend, 52-week seasonality | Smooth seasonal items (mostly X/Y) |
 | Croston-SBA | Intermittent demand only (average demand interval ≥ 1.32 weeks); excluded otherwise because its bias correction under-forecasts steady demand |
 
-Selection uses a rolling-origin backtest: 4 folds, each forecasting 8 weeks ahead, scored by **WAPE** (Σ|actual − forecast| / Σ actual). The lowest-WAPE model is chosen per series on these same folds, so the reported accuracy is optimistic, and the improvement over seasonal naive (forecast value added) is stored. The 80% interval comes from empirical quantiles of backtest errors, which avoids distribution assumptions that intermittent series break. Promotions are not used as a model input in Phase 2; that's a documented limitation and a natural Phase 3 item.
+Selection uses a rolling-origin backtest: 4 folds, each forecasting 8 weeks ahead, scored by **WAPE** (Σ|actual − forecast| / Σ actual). The lowest-WAPE model is chosen per series and the improvement over seasonal naive (forecast value added) is stored. The 80% interval comes from empirical quantiles of backtest errors, which avoids distribution assumptions that intermittent series break. Promotions are not used as a model input in Phase 2; that's a documented limitation and a natural Phase 3 item.
 
 ### 4.5a Promotion-aware forecasting (as built, ADR 0010)
 
@@ -332,7 +332,7 @@ Data-quality checks: no negative end-of-day on hand; every active store has sale
 
 **Data trust panel**: `data-quality.json` (latest successful load's checks) rendered on the Executive Summary.
 
-**Decision tools** (`src/data/planning.js`, [ADR 0013](adr/0013-decision-tools.md)):
+**Decision tools** (`src/data/planning.js`, [ADR 0013](../adr/0013-decision-tools.md)):
 
 | View | Computation |
 |---|---|
@@ -347,7 +347,7 @@ Data-quality checks: no negative end-of-day on hand; every active store has sale
 
 | Workflow | Trigger | Steps |
 |---|---|---|
-| `ci.yml` | push and pull request | Front end: `npm ci`, lint, build. Backend and pipeline: ruff, unit tests (mypy advisory). End-to-end on a `postgres:17` service container: create roles with the bootstrap script, migrate, seed 14 months, one nightly run as `etl_runner`, API tests as `app_reader`, snapshot export ([ADR-0002](adr/0002-ci-postgres-service-container.md)). Secret scan with gitleaks |
+| `ci.yml` | push and pull request | Front end: `npm ci`, lint, build. Backend and pipeline: ruff, unit tests (mypy advisory). End-to-end on a `postgres:17` service container: create roles with the bootstrap script, migrate, seed 14 months, one nightly run as `etl_runner`, API tests as `app_reader`, snapshot export ([ADR-0002](../adr/0002-ci-postgres-service-container.md)). Secret scan with gitleaks |
 | `bootstrap.yml` | manual (type `SEED`) | First-time setup (roles → migrate → seed → analytics) or password rotation |
 | `api-release.yml` | push to `master` touching `backend/**` | Run migrations as the migrator role, call the Render deploy hook, poll `/health` until healthy. Render auto-deploy is off so migrations always run first |
 | `nightly.yml` | cron daily 09:17 UTC, manual dispatch | Run the §6 jobs in order; on success dispatch the public repo's `deploy.yml` with `PAGES_DISPATCH_TOKEN` |

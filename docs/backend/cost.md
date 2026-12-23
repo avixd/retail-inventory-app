@@ -2,8 +2,6 @@
 
 **Reviewed:** 02/11/2026 against the providers' published free-plan limits (sources below).
 
-> **Deployment status:** the database and API below are built and tested in a private repository, but **have not been deployed**. The public site runs entirely on exported JSON snapshots. Neon and Render are the planned hosts, so wording about a live API describes the design.
-
 ## 1. The guarantee, in one line
 
 No account in the system has a payment method, so **no provider can bill**. When a free allowance runs out, that service pauses until the month resets; the public site keeps working on its published snapshot.
@@ -33,7 +31,7 @@ No account in the system has a payment method, so **no provider can bill**. When
 
 ## 4. Owner actions that preserve $0
 
-1. Never add a payment method to Neon or Render. If either asks for one, stop and re-plan ([option-analysis.md](option-analysis.md) lists alternatives).
+1. Never add a payment method to Neon or Render. If either asks for one, stop and re-plan ([option-analysis.md](archive/option-analysis.md) lists alternatives).
 2. GitHub → Settings → Billing → Budgets: keep the Actions budget at **$0** with "stop usage" on. (If a card is on file for another GitHub product, this is what prevents overage.)
 3. Keep the public repo public: free Pages depends on it.
 4. Monthly glance at the Neon and Render usage pages (2 minutes; runbook).

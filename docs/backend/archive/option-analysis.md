@@ -1,5 +1,7 @@
 # Backend option analysis
 
+> **Archived design-era document.** Not maintained; may not match what was built. See [archive/README.md](../README.md).
+
 Status: **decided 02/11/2026: Option B** · Author: Avinash Dudani
 
 > **Decision.** Option B (Python FastAPI on Render + Neon Postgres) was selected. Option A scored higher, but it requires a payment card on an Azure subscription, which is a hard no for this project; section 6 already named B as the fallback for exactly that case. Scope is Phases 1 and 2, and public visitors are **strictly read-only**: the production API holds only a read-only database credential and exposes no write endpoints. Additional free-tier facts checked for B on 02/11/2026: Render's free tier officially needs no card (512 MB RAM, 0.1 CPU, suspended at the monthly limit); Neon's minimum compute is 0.25 CU, so 100 CU-hours ≈ 400 hours awake a month, with 10 branches per project. Design detail is in [high-level-design.md](high-level-design.md) and [low-level-design.md](low-level-design.md).

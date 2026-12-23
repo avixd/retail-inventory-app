@@ -20,6 +20,8 @@
 import { hydrate } from "./inventory";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+/** True when this build was given an API to try. The public build is snapshot-only until one is deployed. */
+export const API_CONFIGURED = Boolean(API_BASE);
 const SNAPSHOT_BASE = `${import.meta.env.BASE_URL}snapshot/`;
 const LIVE_TIMEOUT_MS = 8000;
 const RETRY_DELAYS_MS = [0, 15000, 30000, 60000]; // covers a full cold start

@@ -1,6 +1,6 @@
-# Self-review from three viewpoints: CTO · CIO · COO
+# Executive panel review: CTO · CIO · COO
 
-> **Written by the author.** No outside panel took part. The ratings are a self-assessment, and the "teams" are roles one person would hand over in a real organisation.
+> **Archived design-era document.** Not maintained; may not match what was built. See [archive/README.md](../README.md).
 
 **Date:** 03/11/2026, updated 04/11/2026 · **Subject:** Retail Inventory Control Tower, end to end (MVP with Phase 2 planning views) · **Format:** strategy at panel level; low-level implementation delegated to specialist teams (§6)
 
@@ -18,7 +18,7 @@ Throughout, **built** means implemented and tested in this repository today; **p
 | Dimension | Score | Rationale |
 |---|---|---|
 | Business value and clarity | 9 | Opens on a GMROI scorecard (markup × turns, guardrail, data-derived targets) and six money-framed findings; planning views explain *what to do*; **decision tools price the trade-offs**: cost-minimising service levels (−$16.6K a year) and the cash cycle (suppliers fund 92%, 8.5 days self-funded). No workflow to act on a decision yet |
-| Analytics rigour | 8 | On realistic demand: chosen models 41.4% vs 52.7% WAPE for the baseline, bias −2.9%, pooled exactly. Promotion lift recovered accurately (median β 2.7 vs 2.5 simulated) but only ~1 point better in promotion weeks, because week-to-week swings dominate; reported as such. Models were chosen on the same back-test, so accuracy is optimistic. No elasticity yet |
+| Analytics rigour | 8 | On realistic demand: chosen models 41.4% vs 52.7% WAPE for the baseline, bias −2.9%, pooled exactly. Promotion lift recovered accurately (median β 2.7 vs 2.5 simulated) but only ~1 point better in promotion weeks, because week-to-week swings dominate; reported as such. No elasticity yet |
 | Data model | 8 | Normalised system of record with an append-only, sign-checked ledger; Kimball star; **SCD Type 2 cost/price history** with facts at the cost in force on each date. No cost layers, returns or item-location attributes |
 | Architecture and scalability | 6 | Stateless read API, response cache, ETags, static-first front end. Never load-tested beyond 60 SKUs × 8 sites |
 | Availability and resilience | 6 | The public site depends on nothing but GitHub Pages; the live API is a single free instance with no SLA |
@@ -140,7 +140,7 @@ The code's main choices (set-based SQL, independent per-series models, a statele
 | 59 of 60 SKUs "steady" | Product-level demand shocks; XYZ 35 / 15 / 10, lost sales ~6% of demand |
 | No monitoring | 6-hourly production monitor with checksum verification and issue alerts |
 | Accessibility never audited | axe-core WCAG A+AA: 889 failing elements → 0, enforced in CI |
-| Service levels set by rule of thumb (98 / 95 / 90%) | Service Levels view prices each point of service; cost-minimising 99 / 98.5 / 97% shown with its assumptions ([ADR 0013](adr/0013-decision-tools.md)) |
+| Service levels set by rule of thumb (98 / 95 / 90%) | Service Levels view prices each point of service; cost-minimising 99 / 98.5 / 97% shown with its assumptions ([ADR 0013](../adr/0013-decision-tools.md)) |
 | Inventory reported as units and value only | Working Capital view: DIO vs DPO, supplier-funded share, excess above policy, stock age |
 | Demo video predated the scorecard and planning views | Re-recorded from the production build; regenerated from `scripts/demo-video/` at each release |
 

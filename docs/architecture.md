@@ -1,133 +1,54 @@
-# Architecture
+# Architecture, as built
 
-This document describes how the application is put together: the system model, the data model and its selector functions, the component hierarchy, and how data flows from a raw record to a number on screen.
-
-## 1. System model
-
-The application is a **static single-page application (SPA)**. There is no backend, no database and no API. Everything the app knows lives in one JavaScript module that ships inside the bundle; everything the app shows is derived from that module at render time.
+Two repositories. This one is the public dashboard. The private backend holds the Postgres schema, the read-only API, and the pipeline that simulates the business and runs the analytics. **The API is built and tested but not deployed:** the public site serves month-end snapshots that the API exported. All data is simulated.
 
 ```mermaid
 flowchart LR
-    subgraph Client["Browser — the entire application"]
-        UI["React UI<br/>(9 views + shared components)"]
-        SEL["Selector functions<br/>(business logic)"]
-        DATA[("Domain model<br/>in-memory JS objects")]
-        UI --> SEL --> DATA
+    subgraph Private["Backend repo (private) · runs at release time"]
+        SIM["Simulator<br/>24 months, 60 SKUs, 8 sites<br/>seeded, deterministic"] --> DB[("Postgres<br/>append-only stock ledger<br/>analytics views")]
+        DB --> ENG["Analytics engines<br/>ABC/XYZ · forecasts + holdout<br/>reorder points · KPIs<br/>policy replay"]
+        ENG --> DB
+        DB --> DQ{"11 data-quality gates<br/>any error rolls back"}
+        DB --> API["FastAPI, read-only<br/>role can only SELECT<br/>analytics views"]
+        API --> EXP["export_snapshot<br/>calls the API in-process<br/>writes JSON + SHA-256 manifest"]
     end
-    Pages["GitHub Pages<br/>(static file host)"] -->|serves HTML/JS/CSS| Client
+    subgraph Public["This repo (public)"]
+        SNAP["public/snapshot/<br/>12 month-ends"] --> SPA["React SPA<br/>4 decision areas<br/>lazy-loaded views"]
+        SPA --> GHP["GitHub Pages"]
+    end
+    EXP -->|"scripts/release-data.sh<br/>reviewed, then committed"| SNAP
+    API -.->|"optional live mode<br/>(not deployed)"| SPA
 ```
 
-This choice is deliberate. A static app is free to host, has no attack surface around a server or database, cannot leak credentials (there are none), and is trivial for a reviewer to open. The cost is that data does not persist and cannot be shared between users — acceptable for a demonstration, and revisited in [decisions.md](decisions.md).
+## How a number gets to the screen
 
-## 2. Data model
+1. The **simulator** generates the business day by day: sales (demand capped by stock; the shortfall is recorded as lost units), purchase orders, receipts, transfers, invoices. It writes only facts that have already happened into an append-only ledger.
+2. The **analytics engines** read the ledger and write their outputs with a run id: classification, weekly forecasts with a 16-week holdout, statistical reorder points, monthly KPIs, and the policy replay ([model card](backend/model-card.md)).
+3. **Data-quality gates** run in the same transaction. If any error-level gate fails, the whole load rolls back, so published numbers only exist if every gate passed.
+4. The **API** reads only `analytics.v_*` views through a role that can only `SELECT`.
+5. **`export_snapshot`** calls every API endpoint in-process and saves the responses with a SHA-256 manifest. A snapshot file is byte-for-byte what the API returned. The front-end tests check every month's files against its manifest.
+6. The **dashboard** loads a month's files. Every view states which file it reads, and the header badge says whether the numbers come from a snapshot or a live API.
 
-All domain data is defined in `src/data/inventory.js`. It plays the role a database would in a production system: a set of related entities that the rest of the app reads from. Records are hand-authored to be internally consistent (a PO line references a real SKU; a bin references a real warehouse) so the derived numbers hold together.
+To trace a number: the "Order today" list comes from `replenishment.json` = `GET /api/v1/replenishment/recommendations` = `analytics.v_replenishment` over `analytics.replenishment_recommendation` for the latest run.
 
-### Entities
+## Front end
 
-| Export | Represents | Key fields |
-|---|---|---|
-| `WAREHOUSES` | Distribution centres and retail stores | `id`, `name`, `type`, `city`, `region` |
-| `SUPPLIERS` | Vendors | `id`, `name`, `terms`, `onTimeRate`, `defectRate`, `fillRate`, `leadDays`, `actualLeadDays`, `spendYtd`, `since` |
-| `PRODUCTS` | SKUs (master data) | `sku`, `name`, `category`, `supplierId`, `unitCost`, `unitPrice`, `reorderPoint` |
-| `STOCK` | On-hand per SKU | `sku`, `onShelf`, `offShelf` |
-| `SHELF` | On-shelf units distributed across stores | `{ sku: { storeId: qty } }` |
-| `BINS` | Off-shelf units in warehouse bin locations | `warehouse`, `bin`, `sku`, `qty` |
-| `PURCHASE_ORDERS` | POs with line items and lifecycle status | `po`, `supplierId`, `status`, `lines[]`, dates |
-| `INVOICES` | Supplier invoices | `supplierId`, `amount`, `status` |
-| `TRANSFER_ORDERS` | Inter-site stock transfers | source, destination, SKU, qty, status |
-| `MOVEMENTS` | Stock ledger (in/out/adjust) | type, SKU, qty, location |
-| `GRNS` | Goods receipt notes | `grn`, `po`, `warehouse`, units, status |
+- **Four decision areas** (`src/App.jsx`), each opening on the view that answers its question, with supporting detail in tabs: Order today, Inventory & cash, Forecast & service, Suppliers.
+- **Lazy loading:** every view is a separate chunk (`React.lazy`). The first screen loads about 230 KB of JavaScript (73 KB gzipped). The charting library (430 KB) loads only with a view that draws a chart.
+- **Decision maths lives in pure functions** (`src/data/decisions.js`, `planning.js`, `summary.js`) with hand-worked unit tests, so every figure has one source and the same code runs for every month-end.
+- **Snapshot first, always.** The site works with no backend. If a build is given an API URL, the latest month switches to live data when the API answers, and the badge says so.
+- **Security:** a Content-Security-Policy meta tag (scripts only from the site itself; network only to the site and the configured API), no secrets in the client, view-only actions on the public build.
+- **Quality gates in CI:** lint, unit tests (maths and every published snapshot), `npm audit`, production build, secret scanning (gitleaks), and a WCAG 2.0/2.1 A+AA audit of every view and tab (axe-core). A scheduled monitor checks the live site every six hours and opens an issue on failure.
 
-The two-sided stock model is worth calling out: **on-shelf** stock is held at stores (`SHELF`) and **off-shelf** reserve stock is held at distribution centres (`BINS`). Views can scope either side independently by location, which is why on-shelf and off-shelf are stored separately rather than as one number.
+## Backend (private repo)
 
-### Selector functions (business logic)
+- **Postgres 17** in CI and in the data-release workflow; **16** for local development (bundled with `pgserver`). Migrations, the pipeline and the API tests run on both.
+- **Least privilege:** `app_reader` can only `SELECT` from analytics views; `etl_runner` can append facts and write model outputs. Roles are created by SQL migrations, never by hand.
+- **One command from source to published data:** `scripts/release-data.sh` migrates a local database, rebuilds 24 months of history, analyses and exports 12 month-ends, and runs the front-end tests on the result. Nothing is committed automatically.
+- **Frozen data:** the dataset stops at 31 Oct 2026 and nothing advances it on a schedule ([ADR 0007](backend/adr/0007-frozen-dataset-cut-off.md)).
 
-The views do not contain business logic. All calculation is in pure functions over the entities, so each figure has exactly one source of truth. The main selectors:
+## What is not built
 
-| Function | Returns |
-|---|---|
-| `onHand(sku)` | Total units for a SKU (on-shelf + off-shelf) |
-| `lowStock()` | SKUs at or below reorder point, with suggested order quantity and value |
-| `totals()` | Portfolio roll-ups: unit counts and inventory value at cost and retail |
-| `scopedRows(skus, loc)` | Per-SKU on/off-shelf units, filtered by product set and location |
-| `onShelfByStore` / `offShelfByWarehouse` | Units by location, respecting the current scope |
-| `warehouseFloor(whId)` | Full bin layout for a site: occupied + empty bins, grouped by aisle, with fill % and a conditional-format tier |
-| `siteBinCapacity(whId)` | Per-bin capacity, calibrated per site so empty / half / full states are visible |
-| `poStatusSummary()` | PO value and count per lifecycle bucket (Draft → Closed) |
-| `avgPoCycleTime()` | Mean create-to-close days across completed POs |
-| `outstandingByTerms()` | Unpaid supplier payables grouped by payment terms |
-| `supplierScore(s)` | Weighted 0–100 score from six criteria, plus the component parts |
-| `supplierCohort(score)` | Segments a score into Strategic / Preferred / Approved / Watchlist |
-| `supplierMetrics()` | Every supplier enriched with score, cohort and derived fields, sorted by spend |
-| `spendContribution()` | Pareto ranking of suppliers by spend with cumulative %, plus top-10 share |
-| `cohortSummary()` | Cohort roll-up: count, spend and inventory value per tier |
-
-The supplier score is the most involved piece of logic. Six weighted criteria (on-time delivery 25%, quality 20%, fill rate 15%, lead-time reliability 15%, payment terms 15%, relationship 10%) each map a raw supplier field onto a 0–100 sub-score, and the weighted sum produces the headline number that drives cohort assignment. The weights and thresholds are defined in one place (`SUPPLIER_WEIGHTS`, `COHORT_META`) so the model is transparent and tunable.
-
-## 3. Component hierarchy
-
-```mermaid
-flowchart TD
-    main["main.jsx<br/>createRoot"] --> App
-    App["App.jsx<br/>holds active-view state"]
-    App --> Header
-    App --> Sidebar["Sidebar<br/>renders NAV_ITEMS, emits onSelect"]
-    App --> Active["Active view (switch on state)"]
-
-    Active --> Overview[InventoryOverview]
-    Active --> Reorder[ReorderAlerts]
-    Active --> OffShelf[OffShelf]
-    Active --> Movements[StockMovements]
-    Active --> Orders[Orders]
-    Active --> GRN[GoodsReceipt]
-    Active --> Transfers[TransferOrders]
-    Active --> Master[SuppliersProducts]
-    Active --> Perf[SupplierPerformance]
-
-    Overview --> Shared
-    Perf --> Shared
-    OffShelf --> Shared
-    Shared["Shared UI<br/>Charts (Area/Bar/Pie/Scatter) · ChartCard · ViewHead"]
-```
-
-`App.jsx` is a deliberately small client-side router: it keeps a single `active` string in React state, looks up the matching view component in a `VIEWS` map, and renders it. The `Sidebar` is the only thing that changes that state. There is no routing library and no URL sync — navigation is one piece of state and a lookup, which is all nine self-contained views need.
-
-## 4. Data flow
-
-A number reaches the screen the same way every time: a view calls a selector, the selector reads entities, the view hands the result to a component.
-
-```mermaid
-sequenceDiagram
-    participant U as User
-    participant S as Sidebar
-    participant A as App
-    participant V as View
-    participant F as Selector fn
-    participant D as Domain model
-
-    U->>S: click a nav item
-    S->>A: onSelect(id)
-    A->>A: setActive(id)
-    A->>V: render active view
-    V->>F: call selector (e.g. lowStock())
-    F->>D: read entities (PRODUCTS, STOCK…)
-    F-->>V: computed rows / totals
-    V->>V: render tables + charts
-    V-->>U: updated screen
-```
-
-In-app actions (raising a PO, posting a GRN, transferring stock) follow the same pattern but write to **local React state** in the view, not to the shared model. They are visual confirmations, scoped to the session, and reset on refresh — which is why the app can be safely public and read-only.
-
-## 5. Build and deployment
-
-```mermaid
-flowchart LR
-    Dev["Push to main"] --> GA["GitHub Actions<br/>(.github/workflows/deploy.yml)"]
-    GA --> B["npm ci → vite build"]
-    B --> Art["dist/ artifact"]
-    Art --> Dep["deploy-pages"]
-    Dep --> Live["https://avixd.github.io/retail-inventory-app/"]
-```
-
-Vite builds the app to static files in `dist/`. `vite.config.js` sets `base: '/retail-inventory-app/'` so asset paths resolve under the GitHub Pages project subpath. On every push to `main`, the Actions workflow builds and publishes the bundle to Pages. There is nothing to provision and nothing to pay for.
+- No deployed API or database. The hosting design ($0 tiers) is in [cost](backend/cost.md).
+- No sign-in and no write path. Actions on the public site are disabled.
+- No real retailer data. The [model card](backend/model-card.md) says what that means for the results.

@@ -1,116 +1,68 @@
-# Retail Inventory Management Dashboard
+# Retail Inventory Control Tower
 
-An interactive "control tower" for multi-warehouse, multi-store retail inventory. It pulls stock positions, replenishment, purchasing, goods receipt, inter-site transfers and supplier performance into a single screen — the kind of decisions normally spread across several ERP modules and a pile of spreadsheets.
+**The problem.** In a multi-store retailer, the questions that decide margin are simple to ask and slow to answer: *what will run out, what is it worth, and what should I order today?* The answers usually sit across an ERP, a procurement module and spreadsheets, and are out of date by the time someone pulls them together.
 
-**Live demo:** https://avixd.github.io/retail-inventory-app/
+**What this does.** One screen answers those three questions for 60 SKUs across 3 DCs and 5 stores, with the reason, the CAD value and the assumptions behind every order line. Behind it: a simulated retailer, demand forecasting, statistical replenishment, and a replay that tests whether following the recommendations actually pays.
 
-> **Demo project.** All data is synthetic and generated for demonstration; it does not represent any real company, supplier or system. The public site is view-only: action buttons are disabled and nothing a visitor does is stored or sent. Figures are in Canadian dollars (CAD).
+![Order today: what will run out, what it is worth, and what to order](docs/img/order-today.png)
 
-> **Data: 24 months of simulated history, frozen at 31 Oct 2026.** The numbers were produced by a Postgres backend (an append-only stock ledger, demand forecasts and statistical reorder points) and exported as JSON snapshots, which is all the public site reads. The read-only API is built and tested but **not deployed**; nothing a visitor does changes the database. Backend code is in a private repository (available on request); its design, security and cost documentation is public in [docs/backend/](docs/backend/README.md).
+**[Open the app](https://avixd.github.io/retail-inventory-app/)** · Status: **Snapshot** (month-end data exported from the read-only API; the API is built and tested but not deployed) · **All data is simulated.**
 
-## The business problem
+## Three results, stated honestly
 
-In a growing retailer, the questions that decide margin and availability are simple to ask and hard to answer quickly:
-
-- What is about to run out, and what should I reorder today?
-- How much capital is sitting in back-of-house and warehouse reserve rather than on the shelf?
-- Where are my purchase orders stuck, and how much do I owe suppliers and when?
-- Which suppliers are actually earning their volume, and where is my spend concentrated?
-
-In most operations those answers live in different systems (an ERP for stock, a separate procurement module, a finance ledger, a supplier scorecard someone maintains by hand). Pulling them together is manual, slow, and out of date by the time it is finished. The cost is real: overstocks tie up working capital, stockouts lose sales, and slow supplier decisions leave savings on the table.
-
-## The solution
-
-A single-page dashboard that unifies those questions into 16 linked views over one shared data model, so a planner or analyst can move from a headline number to the underlying rows in a couple of clicks.
-
-It opens on an **Executive Summary**: six findings for the month-end, each with a money or rate figure, the change since the previous month-end, a one-line takeaway and a link to the view that explains it. An **As of** selector in the header replays the whole dashboard at any of the last twelve month-ends.
-
-| Area | View | What it answers |
+| Result | Number | How it was measured |
 |---|---|---|
-| Overview | Executive Summary | Inventory investment, sales at risk, stock-out rate, network GMROI, supplier concentration and overdue payables, each vs the prior month-end; 12-month trend |
-| Overview | Inventory Overview | On-hand trend, inventory value at cost and retail, split by category and location |
-| Overview | Reorder / Low-Stock | Which SKUs are at or below reorder point, and the suggested PO value to cover them |
-| Inventory | Off-Shelf · Warehouse | Reserve stock, warehouse floor map with bin fill levels, and capital tied up off the shelf |
-| Inventory | Stock Movements | Recent inbound, outbound and adjustment activity |
-| Procurement | Orders · Procure-to-Pay | PO pipeline by lifecycle stage, cycle time, outstanding payables, and a raise-a-PO flow |
-| Procurement | Goods Receipt | Post goods receipt notes (GRNs) against open POs |
-| Procurement | Transfer Orders | Inter-site stock transfers and their status |
-| Master Data | Suppliers & Products | Vendor and SKU master data with cost, price and margin |
-| Master Data | Supplier Performance | Weighted scorecards, cohort segmentation, spend Pareto, and payment-terms / working-capital analysis |
+| **Following the engine pays in the replay** | **+$66k contribution in 6 months (≈ +$133k a year), with $378k (22%) less inventory**; unit fill 95.1% → 97.2% | The same simulated demand replayed under two policies, the business's rule of thumb and this engine. Wins in all 12 month-end windows. On simulated demand, so not a savings estimate for a real retailer. |
+| **Forecasts beat the naive baseline, on simulated and real data** | **42.4% vs 50.9% WAPE** on a 16-week holdout; on **30,230 real Walmart series (M5): 42.4% vs 61.7%** | The forecast averages three simple methods. Picking one model per series was tried first and lost in all four windows compared. The method was chosen using those windows, so the figures carry slight optimism. The baseline still wins on 32 of 300 series. |
+| **The economics are realistic** | **GMROI 3.3×**, turns 4.9, gross margin ~40% | Simulator calibrated to public benchmarks (NYU Stern margins; published sector turn ranges). The first version showed ~10×; that was a calibration error and is fixed, not explained away. |
 
-## Solution approach
+Full method, failure cases and when not to use it: **[model card](docs/backend/model-card.md)**. What changes at 50,000 SKUs: **[scaling](docs/backend/scaling.md)**.
 
-The design follows one principle: **model the domain once, render it many ways.**
+## What's on screen
 
-1. **A single in-memory domain model** (`src/data/inventory.js`) holds the entities a retailer actually works with — warehouses and stores, suppliers, products, stock, storage bins, purchase orders, invoices, transfers, movements and goods receipts.
-2. **Business logic lives as pure selector functions** over that model — reorder detection, supplier scoring, spend Pareto, PO lifecycle roll-ups, cycle time, warehouse bin capacity and fill tiers. The views never recompute this logic; they call a selector and render the result.
-3. **Views are thin.** Each of the 16 screens is a presentation layer that composes shared chart and table components. This keeps every number on screen traceable to exactly one function, which is what makes the app both testable and honest.
+Four decision areas, each opening on the view that answers its question:
 
-The full reasoning, including trade-offs and what a production version would change, is in [`docs/`](docs/).
+| Area | Answers | Detail in tabs |
+|---|---|---|
+| **Order today** | What will run out, what it's worth, what to order; a worked example including what a week's delay costs | Month-end summary · full replenishment plan |
+| **Inventory & cash** | Where money is tied up, what's excess or ageing | Health · stock by site · warehouse reserve · site performance |
+| **Forecast & service** | Can I trust the forecast? What service level should I buy? Did the policy work? | Holdout accuracy by horizon and class · service-level trade-off with three fill rates reconciled · policy replay |
+| **Suppliers** | Which suppliers earn their volume | Scorecards and spend Pareto · purchase orders |
 
-## High-level architecture
+An **As of** selector replays every view at any of the last twelve month-ends.
+
+## How it's built
 
 ```mermaid
 flowchart LR
-    subgraph Private["Private repo (backend)"]
-        P["Pipeline<br/>simulate → ledger → analytics<br/>forecasts · reorder points · DQ checks"]
-    end
-    DB[("Postgres (planned host: Neon)<br/>core ledger + analytics star schema")]
-    API["Read-only API (FastAPI)<br/>built, not deployed<br/>GET only · cached · rate-limited"]
-    subgraph Public["This repo (public)"]
-        Snap["public/snapshot/<br/>data at the cut-off"]
-        UI["React dashboard<br/>16 views"]
-    end
-    P -- "etl role" --> DB
-    API -- "read-only role" --> DB
-    Snap -->|"what the public site uses"| UI
-    API -.->|"optional, once deployed"| UI
+    SIM["Simulator<br/>(private repo)"] --> DB[("Postgres<br/>ledger + analytics")]
+    DB --> ENG["Forecasts · reorder points<br/>KPIs · policy replay<br/>11 quality gates"] --> DB
+    DB --> API["FastAPI, read-only<br/>SELECT on views only"]
+    API --> SNAP["JSON snapshots<br/>+ SHA-256 manifest"]
+    SNAP --> UI["React app on GitHub Pages<br/>(this repo)"]
+    API -.->|"not deployed"| UI
 ```
 
-The dashboard reads the committed snapshots, and the header badge says "Snapshot". If the API is deployed later, the app can switch to it for the latest month. Views keep their original design: `hydrate()` replaces the in-memory model's contents with backend data, so every selector and chart runs unchanged on real volumes (60 SKUs, 8 sites, ~200k ledger rows). Twelve month-end snapshots, built offline from the deterministic simulation, let the dashboard show any of the last twelve month-ends without touching a database.
+Every number traces to one API endpoint and one database view. For example, the order list is `replenishment.json` = `GET /api/v1/replenishment/recommendations` = `analytics.v_replenishment`. Details: [architecture](docs/architecture.md).
 
-**Security posture:** this repo contains no secrets and needs none, and every visitor has a read-only view: the site is static files with no write path. Detailed security controls and operating procedures are documented internally, not in this repository.
-
-## Tech stack
-
-| Layer | Choice | Why |
-|---|---|---|
-| UI framework | React 19 | Component model suits 16 views sharing one data source |
-| Build tool | Vite 8 | Fast dev server and small production bundles |
-| Charts | Recharts 3 | Declarative, composable React charts |
-| Icons | lucide-react | Consistent, lightweight icon set |
-| Type font | Inter (self-hosted) | No third-party font CDN call |
-| Hosting | GitHub Pages via GitHub Actions | Free, static, auto-deployed on push |
-| Backend (private) | Python 3.12, FastAPI, Postgres 16, numpy/pandas | Read-only API; forecasting and replenishment engines |
-| Backend hosting | Not deployed; planned on Render (API) and Neon (Postgres) free tiers | Designed to cost $0 ([cost](docs/backend/cost.md)) |
-| Testing | pytest, Node test runner | 48 API and 30 pipeline tests; front end: summary-maths unit tests, a check of every published month, and API contract tests |
-
-## Documentation
-
-Start at **[docs/README.md](docs/README.md)**.
-
-| Document | Contents |
+| Layer | Choice |
 |---|---|
-| [docs/backend/README.md](docs/backend/README.md) | End-to-end overview, good-practice alignment, pros and cons |
-| [docs/backend/cost.md](docs/backend/cost.md) | Why it runs at $0 and what keeps it there |
-| [docs/backend/high-level-design.md](docs/backend/high-level-design.md) · [low-level-design.md](docs/backend/low-level-design.md) | Requirements, schema, API contract, forecasting and replenishment maths |
-| [docs/backend/adr/](docs/backend/adr/README.md) | Architecture decisions and why |
-| [docs/architecture.md](docs/architecture.md) | Front-end data model, selectors and component hierarchy |
-| [docs/technical-walkthrough.md](docs/technical-walkthrough.md) | Each view and the logic behind it |
-| [docs/decisions.md](docs/decisions.md) | Front-end tools, assumptions and limitations |
+| Front end | React 19, Vite 8, Recharts 3; views lazy-loaded (first screen ~73 KB of gzipped JavaScript) |
+| Back end (private) | Python 3.12, FastAPI, Postgres (17 in CI, 16 locally), numpy/pandas |
+| Hosting | GitHub Pages; API and database designed for free tiers ([cost](docs/backend/cost.md)), not deployed |
+| Quality gates | Lint, unit tests on the maths and on every published month, `npm audit`, secret scanning, WCAG 2.1 AA audit of every view, 6-hourly production monitor |
 
 ## Run locally
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173/retail-inventory-app/  (uses the committed snapshot)
-npm run build    # static output in dist/, with the Content-Security-Policy injected
-npm run test:unit # summary maths + every published month-end snapshot (offline)
-npm run test:api  # contract tests against a running API (API_URL, default http://localhost:8000)
+npm run dev        # http://localhost:5173/retail-inventory-app/  (reads the committed snapshots)
+npm run build      # static site in dist/, with the Content-Security-Policy injected
+npm run test:unit  # decision maths + every published month-end snapshot
 ```
 
-Running the backend too: [docs/backend/local-dev.md](docs/backend/local-dev.md).
+Running the backend too: [local-dev](docs/backend/local-dev.md). All documentation: [docs/README.md](docs/README.md).
 
 ## Licence
 
-All rights reserved. This repository is published for **viewing and evaluation only** — see [LICENSE](LICENSE). Please do not copy, modify, redistribute or reuse the code or assets without permission.
+All rights reserved. Published for **viewing and evaluation only**; see [LICENSE](LICENSE).

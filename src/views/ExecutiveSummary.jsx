@@ -215,7 +215,7 @@ export default function ExecutiveSummary({ viewLabel, onNavigate }) {
     <>
       <ViewHead
         viewLabel={viewLabel}
-        title="Executive Summary"
+        title="Month-end summary"
         desc={month
           ? prevMonth
             ? `Where the business stands at ${longDate(month)}, what moved since ${longDate(prevMonth)}, and where to act.`

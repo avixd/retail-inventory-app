@@ -7,7 +7,7 @@ One page on what the analytics do, on what data, how well, where they fail, and 
 | Engine | Method | Output |
 |---|---|---|
 | Classification | ABC on trailing 12-month revenue (80/15/5%); XYZ on the coefficient of variation of 26 weeks of demand (X < 0.5 ≤ Y ≤ 1.0 < Z) | Class per SKU; sets the target service level (A 98%, B 95%, C 90%) |
-| Forecasting | Per store × SKU, weekly. The forecast is the mean of three methods: simple exponential smoothing, the 4-week moving average and seasonal naive ([ADR 0015](adr/0015-forecast-combination.md)). Holt-Winters and Croston-SBA are back-tested for comparison. Promotions modelled as a lift on base demand. Trained on demand = sales + lost sales | 8-week forecast with an 80% interval |
+| Forecasting | Per store × SKU, weekly. The forecast is the mean of three methods: simple exponential smoothing, the 4-week moving average and seasonal naive ([ADR 0015](adr/0015-forecast-combination.md)). Holt-Winters and Croston-SBA are back-tested for comparison. Promotions modelled as a lift on base demand, estimated per department ([ADR 0016](adr/0016-promotion-lift-by-department.md)). Trained on demand = sales + lost sales | 8-week forecast with an 80% interval |
 | Replenishment | Continuous review. Safety stock = z × √(L·σ<sub>d</sub>² + d̄²·σ<sub>L</sub>²) from 91 days of demand and the supplier's actual lead times; reorder point = d̄·L + safety stock, never below a store's display minimum; order = max(EOQ, back to the reorder point plus a week), rounded to pack size | Order recommendation per position |
 | Policy replay | Same simulated demand, two policies: the business's rule of thumb vs this engine, over the 182 days before each month-end | Contribution, inventory, fill and stock-out difference |
 
@@ -30,16 +30,16 @@ The forecast is **scored** once on a 16-week holdout at the end of the history, 
 
 | | The forecast (combination) | Seasonal naive (same week last year) |
 |---|---|---|
-| **WAPE, 16-week holdout, 300 store series** | **43.0%** | 51.5% |
-| Bias (positive = over-forecasting) | −6.1% | −5.7% |
-| WAPE on the back-test before the holdout | 42.5% | 52.9% |
+| **WAPE, 16-week holdout, 300 store series** | **42.4%** | 50.9% |
+| Bias (positive = over-forecasting) | −6.5% | −6.2% |
+| WAPE on the back-test before the holdout | 41.6% | 52.1% |
 
 - The forecast removes about **17% of the baseline's error** on the holdout.
-- **Read with care:** the combination was chosen by comparing methods on several windows, including this holdout ([ADR 0015](adr/0015-forecast-combination.md)), so the figure carries slight optimism. A clean figure needs weeks no comparison has seen.
+- **Read with care:** the combination was chosen by comparing methods on several windows, including this holdout ([ADR 0015](adr/0015-forecast-combination.md)), and the promotion lift estimator was chosen the same way ([ADR 0016](adr/0016-promotion-lift-by-department.md)), so the figure carries slight optimism. A clean figure needs weeks no comparison has seen.
 - **History of this number:** first published as 41.4% vs 52.7%, measured on the back-test that also chose each series' model (optimistic). The true holdout for that per-series selection was 43.5%. The combination improves on it slightly here, and clearly on real Walmart data (below).
-- Across the 12 month-ends the holdout gain ranges from **3%** (Nov 2025, with only one season of history) to **22%**.
-- **The baseline does better on 32 of 300 series,** and on the BZ class as a whole (5 series: 138.0% vs 84.1%). Error is highest on erratic (Z) demand at every revenue level: 97-138% WAPE, against 29-36% for steady (X) items.
-- Error by weeks ahead: 38.4% one week out, 41-50% at 5-8 weeks.
+- Across the 12 month-ends the holdout gain ranges from **3%** (Nov 2025, with only one season of history) to **23%**.
+- **The baseline does better on 32 of 300 series,** and on the BZ class as a whole (5 series: 130.7% vs 81.4%). Error is highest on erratic (Z) demand at every revenue level: 97-131% WAPE, against 28-35% for steady (X) items.
+- Error by weeks ahead: 38.4% one week out, 41-49% at 5-8 weeks.
 - Both the forecast and the baseline under-forecast by about 6%.
 
 ## Validation on real data (M5, Walmart)
@@ -87,7 +87,7 @@ Three fill rates, reconciled: the **modelled** rate (99.75%) is a formula that a
 - **Erratic demand (Z):** forecasts are poor, and on BZ the baseline wins. Treat Z positions as safety-stock problems, not forecasting problems.
 - **New products** with under 24 weeks of history get no holdout score; those with under a season fall back to recent averages.
 - **Not modelled:** price elasticity, cannibalisation, supplier minimum order values, truck fill, budget limits, shelf-life, size curves within a style.
-- **The promotion lift does not pay.** In promotion weeks the forecast scores 40.2% with the estimated lift and 38.7% without it (back-test, 31 Oct 2026); it was already slightly worse under per-series selection. Treat the lift as unproven until it is re-estimated, for example per department rather than per series.
+- **The promotion lift is only tested on simulated data.** Estimated per department and shrunk towards the network ([ADR 0016](adr/0016-promotion-lift-by-department.md)), it now pays: in promotion weeks the forecast scores 35.7% with the lift and 38.6% without it (back-test, 31 Oct 2026), and it helps at all 12 month-ends. The earlier per-series estimate made promotion weeks worse (40.2%). The simulator gives every product the same true lift, which flatters any pooled estimate, and M5 has no promotion calendar, so the lift is unchecked on real data.
 - **Replenishment uses trailing averages, not the forecasts.** Feeding forecasts into the reorder point is the obvious next step and is not done.
 - **The DC lost-sale cost is an upper bound.** A DC shortage is valued like a lost store sale.
 

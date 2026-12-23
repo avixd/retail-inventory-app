@@ -62,7 +62,7 @@ Design-era documents (business review, option analysis, high- and low-level desi
 | Testing | Unit, integration on real Postgres, end-to-end pipeline in CI, front-end contract tests against a running API (local; none is deployed) | [local-dev.md §6](local-dev.md#6-tests) |
 | Supply chain | Lockfiles, locked installs, dependency audits, Dependabot, pinned build image, secret scanning | `ci.yml`, `dependabot.yml` |
 | Operability | Structured JSON logs with request IDs, job-run history in the database, runbook and playbooks | `observability.py`, runbook.md (internal) |
-| Analytics rigour | Models chosen on earlier weeks and scored once on a 16-week holdout: 43.5% vs 51.5% WAPE for seasonal naive. Economics calibrated to public benchmarks. Engine value tested by a policy replay | [model-card.md](model-card.md), [ADR 0014](adr/0014-holdout-calibration-policy-replay.md) |
+| Analytics rigour | Forecast scored once on a 16-week holdout: 42.4% vs 50.9% WAPE for seasonal naive; promotion lift pooled by department. Economics calibrated to public benchmarks. Engine value tested by a policy replay | [model-card.md](model-card.md), [ADR 0014](adr/0014-holdout-calibration-policy-replay.md) |
 | Documentation | Decisions recorded as ADRs; designs kept "as built" | [adr/](adr) |
 
 ## Pros, cons and considerations

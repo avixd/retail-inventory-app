@@ -13,7 +13,7 @@
 | Result | Number | How it was measured |
 |---|---|---|
 | **Following the engine pays in the replay** | **+$66k contribution in 6 months (≈ +$133k a year), with $378k (22%) less inventory**; unit fill 95.1% → 97.2% | The same simulated demand replayed under two policies, the business's rule of thumb and this engine. Wins in all 12 month-end windows. On simulated demand, so not a savings estimate for a real retailer. |
-| **Forecasts beat the naive baseline, on simulated and real data** | **43.0% vs 51.5% WAPE** on a 16-week holdout; on **30,230 real Walmart series (M5): 42.4% vs 61.7%** | The forecast averages three simple methods. Picking one model per series was tried first and lost in all four windows compared. The method was chosen using those windows, so the figures carry slight optimism. The baseline still wins on 32 of 300 series. |
+| **Forecasts beat the naive baseline, on simulated and real data** | **42.4% vs 50.9% WAPE** on a 16-week holdout; on **30,230 real Walmart series (M5): 42.4% vs 61.7%** | The forecast averages three simple methods. Picking one model per series was tried first and lost in all four windows compared. The method was chosen using those windows, so the figures carry slight optimism. The baseline still wins on 32 of 300 series. |
 | **The economics are realistic** | **GMROI 3.3×**, turns 4.9, gross margin ~40% | Simulator calibrated to public benchmarks (NYU Stern margins; published sector turn ranges). The first version showed ~10×; that was a calibration error and is fixed, not explained away. |
 
 Full method, failure cases and when not to use it: **[model card](docs/backend/model-card.md)**. What changes at 50,000 SKUs: **[scaling](docs/backend/scaling.md)**.

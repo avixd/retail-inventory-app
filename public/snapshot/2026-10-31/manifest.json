@@ -1,17 +1,17 @@
 {
-  "generatedAt": "2026-12-23T04:49:51+00:00",
+  "generatedAt": "2026-12-23T18:45:24+00:00",
   "asOf": "2026-10-31",
   "contractVersion": 2,
   "apiVersion": "1.0.0",
-  "gitSha": "a4f1e99",
+  "gitSha": "359fcf1",
   "files": {
     "dataset.json": {
       "bytes": 123311,
-      "sha256": "757b7850cdd86b984bee5898ab0a9116a3bfd56c42a4cfc66579ab86ab3982fc"
+      "sha256": "0145ead702d1b4ad2761e62732b3aab42bc89f5a53fbb2633a19b2623920aaf4"
     },
     "meta.json": {
       "bytes": 188,
-      "sha256": "7ee55aaa8c54ce551437261135d9c3a557d7848d60efb29aa5d528cc3d57885b"
+      "sha256": "a20252cb5dfdba352154b3048d944855db88a4358257cf6f8aa16447eaa6bf98"
     },
     "scorecard.json": {
       "bytes": 3454,
@@ -42,16 +42,16 @@
       "sha256": "c60d403476807fc3c614fd21eb1fd203a213f99504b7b077c07ab35e00bcea86"
     },
     "forecast.json": {
-      "bytes": 29284,
-      "sha256": "dbdd03ddcf534d31410a4b5b23eb4c8fda29f2fdda2b9b8123350367a365ae41"
+      "bytes": 29297,
+      "sha256": "cd3c9dcaa59b3dbb0ad714f6b1919e9f10a718105ac5a1d7fa3b3afd8d6eaa74"
     },
     "forecast-network.json": {
-      "bytes": 212805,
-      "sha256": "7552a207052f7b4134483e9913fa0da7a8887dd1e6d645a8edf1e608414b2380"
+      "bytes": 212807,
+      "sha256": "0f5883382e8f8e6268a6484a19497e13909077f7d7257f701833254c48ae536a"
     },
     "forecast-accuracy.json": {
-      "bytes": 9582,
-      "sha256": "baf107c66ccca3608e0465c682b3fe34b402449fcde0a1462a0272cc614449c3"
+      "bytes": 9566,
+      "sha256": "cdfbca16747ce7a54b7588b9ec2342645cabfcc23666276ee8fb08b3ff6dff9f"
     },
     "policy-replay.json": {
       "bytes": 3883,
@@ -59,7 +59,7 @@
     },
     "data-quality.json": {
       "bytes": 2467,
-      "sha256": "636194239e9c5550b889753ccdfb7ed4a446ae1b7c2f152c5f0f45f8a04fe0ca"
+      "sha256": "5ec02d96660eaecc8632ab053fd02840730b4142ef9e69427a48fe78c13f9be8"
     }
   }
 }

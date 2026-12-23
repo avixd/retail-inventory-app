@@ -102,10 +102,10 @@ export default function DemandForecast({ viewLabel }) {
                 In promotion weeks the back-test error is <b>{pct(p.weeksWape)}</b> with the promotion lift, against{" "}
                 <b>{pct(p.weeksWapeNoLift)}</b> without it.
                 {p.medianLift != null && (
-                  <> The median estimate is that a 20% discount raises demand by about{" "}
-                  <b>{Math.round(p.medianLift * 20)}%</b> ({p.seriesWithLift} of {acc.series} store series show a measurable lift).</>
+                  <> The lift is estimated per department, pooled across stores and pulled towards the network figure when evidence is thin: typically, a 20% discount raises demand by about{" "}
+                  <b>{Math.round(p.medianLift * 20)}%</b>.</>
                 )}
-                {gainPts < -0.2 ? <> Estimated per series from a few promotions each, the lift over-corrects; it should not be relied on until re-estimated, for example per department.</>
+                {gainPts < -0.2 ? <> The lift over-corrects this month; treat promotion-week forecasts with caution.</>
                   : gainPts < 2 && <> Week-to-week demand swings, not promotions, account for most of the remaining error.</>}
               </p>
             </div>
@@ -219,7 +219,7 @@ export default function DemandForecast({ viewLabel }) {
           <li><b>Error (WAPE):</b> sum of |forecast − actual| ÷ sum of actual, weighted across series by 52-week demand. Lower is better.</li>
           <li><b>Baseline:</b> "same week last year". A forecast that can't beat it isn't adding value; the table shows where that happens.</li>
           <li><b>Network view:</b> store forecasts are summed; the 80% band combines store uncertainty assuming independent errors.</li>
-          <li><b>Promotions:</b> demand is modelled as base × (1 + β × weekly average discount). β is estimated per series from past promotions against nearby non-promotion weeks, removed before fitting, and re-applied to planned promotion weeks. In the back-test, β is re-estimated using only data before each cut.</li>
+          <li><b>Promotions:</b> demand is modelled as base × (1 + β × weekly average discount). β is estimated per department from past promotions against nearby non-promotion weeks, pooled across store series and shrunk towards the network figure, removed before fitting, and re-applied to planned promotion weeks. In the back-test, β is re-estimated using only data before each cut.</li>
           <li><b>Not yet modelled:</b> permanent price changes (elasticity) and cannibalisation between products.</li>
         </ul>
       </details>

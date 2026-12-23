@@ -17,7 +17,7 @@ System of record. Normalised master data and transactions; stock is an append-on
 | [`location`](#corelocation) | table | Distribution centres and retail stores. |
 | [`product`](#coreproduct) | table | SKU master with hierarchy (department > class > subclass > style). |
 | [`product_price_history`](#coreproductpricehistory) | table | Grain: product x change date. Append-only cost and price versions (initial, supplier cost increase, retail price change). core.product holds the current version. |
-| [`promotion`](#corepromotion) | table | Grain: promotion x product. Planned price promotions (start/end dates, discount %); drive demand uplift in the simulator. |
+| [`promotion`](#corepromotion) | table | Grain: promotion x product. Planned price promotions (start/end dates, discount %). They drive demand uplift in the simulator; the forecast estimates their lift by department (ADR 0016). |
 | [`purchase_order`](#corepurchaseorder) | table | Grain: purchase order. Header with lifecycle dates (created, submitted, approved, expected, closed), status and payment terms. |
 | [`purchase_order_line`](#corepurchaseorderline) | table | Grain: PO line. Product, quantity ordered and agreed unit cost. |
 | [`sales_daily`](#coresalesdaily) | table | Daily store sales, one row per store x product x day (zeros included). |
@@ -130,7 +130,7 @@ System of record. Normalised master data and transactions; stock is an append-on
 
 ### `core.promotion`
 
-*table.* Grain: promotion x product. Planned price promotions (start/end dates, discount %); drive demand uplift in the simulator.
+*table.* Grain: promotion x product. Planned price promotions (start/end dates, discount %). They drive demand uplift in the simulator; the forecast estimates their lift by department (ADR 0016).
 
 | Column | Type | Notes |
 |---|---|---|
@@ -272,15 +272,15 @@ Star schema, model outputs and the views the API may read. The public API's role
 
 | Object | Kind | Description |
 |---|---|---|
-| [`fact_inventory_daily`](#analyticsfactinventorydaily) | materialised view | Grain: day x location x product, end-of-day units. Refreshed nightly. |
+| [`fact_inventory_daily`](#analyticsfactinventorydaily) | materialised view | Grain: day x location x product, end-of-day units. Refreshed after every load. |
 | [`fact_po_line`](#analyticsfactpoline) | materialised view | Grain: PO line. on_time and filled_first_time drive the scorecard. |
-| [`dim_date`](#analyticsdimdate) | table | Calendar dimension (calendar fiscal year). Extended forward nightly. |
-| [`forecast_accuracy`](#analyticsforecastaccuracy) | table | Grain: run x product x location x model. Back-test WAPE and bias per candidate model; chosen = the model used for that series. |
-| [`forecast_holdout_horizon`](#analyticsforecastholdouthorizon) | table | Holdout actual and absolute error by weeks ahead (1 = next week), per series and model. |
-| [`forecast_weekly`](#analyticsforecastweekly) | table | Grain: run x product x location x week x model. Weekly demand forecast with an 80% prediction interval. |
+| [`dim_date`](#analyticsdimdate) | table | Calendar dimension (calendar fiscal year). Extended forward whenever the simulation advances; the published data is frozen at a cut-off (ADR 0007). |
+| [`forecast_accuracy`](#analyticsforecastaccuracy) | table | Grain: run x product x location x method. Back-test WAPE and bias for every method, and 16-week holdout totals for the forecast and seasonal naive. chosen marks the method used as the forecast: the combination of SES, 4-week mean and seasonal naive (ADR 0015). |
+| [`forecast_holdout_horizon`](#analyticsforecastholdouthorizon) | table | Grain: run x product x location x method x weeks ahead (1 = next week). Holdout actual and absolute error, for the forecast and seasonal naive. |
+| [`forecast_weekly`](#analyticsforecastweekly) | table | Grain: run x product x location x week x method. Weekly demand forecast (method = combination, ADR 0015) with an 80% prediction interval and the promotion lift applied to planned promotion weeks. |
 | [`inventory_kpi_monthly`](#analyticsinventorykpimonthly) | table | Grain: run x month x location. Annualised turns and GMROI, days of supply and stock-out rate per site. |
 | [`model_run`](#analyticsmodelrun) | table | Grain: model run. Which model ran, as of which date, with which parameters; outputs below are keyed by run_id. |
-| [`policy_replay`](#analyticspolicyreplay) | table | Replay of the same simulated demand under two replenishment policies: "business" (the simulated planners' rule of thumb) and "engine" (this engine's recommendations). abc = ALL is the total; purchase_orders, transfers and ordering_cost are totals only. |
+| [`policy_replay`](#analyticspolicyreplay) | table | Grain: run x policy arm x ABC class. Replay of the same simulated demand under two replenishment policies: "business" (the simulated planners' rule of thumb) and "engine" (this engine's recommendations). abc = ALL is the total; purchase_orders, transfers and ordering_cost are totals only. |
 | [`product_classification`](#analyticsproductclassification) | table | Grain: run x product. ABC (share of trailing 12-month revenue) and XYZ (coefficient of variation of weekly demand) classes. |
 | [`replenishment_recommendation`](#analyticsreplenishmentrecommendation) | table | Grain: run x product x location. Statistical policy (service level by ABC class, safety stock, reorder point, EOQ) and the order it implies today. |
 | [`dim_location`](#analyticsdimlocation) | view | Grain: site. Location dimension (DCs and stores) with region and serving DC. |
@@ -302,9 +302,9 @@ Star schema, model outputs and the views the API may read. The public API's role
 | [`v_ds_suppliers`](#analyticsvdssuppliers) | view | Dataset view, grain: supplier. Master data plus measured performance and YTD spend. |
 | [`v_ds_transfers`](#analyticsvdstransfers) | view | Dataset view, grain: transfer order. |
 | [`v_ds_warehouses`](#analyticsvdswarehouses) | view | Dataset view, grain: site. Front-end shape of dim_location. |
-| [`v_forecast`](#analyticsvforecast) | view | Grain: product x location x week. Latest forecast from the chosen model, with its back-test WAPE. |
-| [`v_forecast_accuracy_series`](#analyticsvforecastaccuracyseries) | view |  |
-| [`v_forecast_holdout_horizon`](#analyticsvforecastholdouthorizon) | view |  |
+| [`v_forecast`](#analyticsvforecast) | view | Grain: product x location x week. Latest forecast (the combination, ADR 0015), with its back-test WAPE. |
+| [`v_forecast_accuracy_series`](#analyticsvforecastaccuracyseries) | view | Grain: store series x forecasting method. Back-test WAPE and bias (4 rolling origins x 8 weeks before the holdout) for every method, 16-week holdout totals for the forecast and for seasonal naive, a flag (chosen) marking the method used as the forecast (the combination, ADR 0015), the product's ABC/XYZ class, and the series' 52-week demand used to weight accuracy. |
+| [`v_forecast_holdout_horizon`](#analyticsvforecastholdouthorizon) | view | Grain: method x weeks ahead x forecast flag. Holdout actual and absolute error summed over store series, latest forecast run. |
 | [`v_forecast_network_weekly`](#analyticsvforecastnetworkweekly) | view | Grain: SKU x week. 26 weeks of actual network demand (units sold + lost) then the latest 8-week forecast summed across stores, with an 80% interval combined as root-sum-of-squares (assumes independent store errors). |
 | [`v_goods_receipts`](#analyticsvgoodsreceipts) | view | Grain: GRN. Receipt header with PO, supplier, site, units received and rejected. |
 | [`v_inventory_kpis`](#analyticsvinventorykpis) | view | Grain: month x location. Latest per-site KPIs with location codes. Use v_kpi_network_monthly for whole-business figures. |
@@ -319,14 +319,14 @@ Star schema, model outputs and the views the API may read. The public API's role
 | [`v_po_cycle_time`](#analyticsvpocycletime) | view | Single row: average days from PO creation to closure, over POs closed in the last 12 months. |
 | [`v_po_pipeline`](#analyticsvpopipeline) | view | Grain: lifecycle stage. Count and value of POs per stage (draft to closed). |
 | [`v_po_status_label`](#analyticsvpostatuslabel) | view | Grain: PO status code. Display label used by the dashboard. |
-| [`v_policy_replay`](#analyticsvpolicyreplay) | view |  |
+| [`v_policy_replay`](#analyticsvpolicyreplay) | view | Grain: policy arm x ABC class (ALL = total). The latest policy replay: business rule of thumb vs this engine on identical simulated demand. |
 | [`v_purchase_orders`](#analyticsvpurchaseorders) | view | Grain: purchase order. Header, supplier, status label, lines as JSON and totals. |
 | [`v_reorder_alerts`](#analyticsvreorderalerts) | view | Grain: product. Network on hand vs reorder point, alert level and suggested order quantity and value. |
 | [`v_replenishment`](#analyticsvreplenishment) | view | Grain: product x location. Latest replenishment recommendation with codes instead of ids. |
 | [`v_spend_pareto`](#analyticsvspendpareto) | view | Grain: supplier. Spend rank, share and cumulative share (Pareto). |
 | [`v_stock_on_hand`](#analyticsvstockonhand) | view | Grain: location x product. Units on hand, summed from the append-only stock ledger, and last movement date. |
 | [`v_stock_trend_monthly`](#analyticsvstocktrendmonthly) | view | Grain: month. Month-end units on shelf (stores) and off shelf (DCs). |
-| [`v_supplier_performance`](#analyticsvsupplierperformance) | view | Trailing 12 months, measured from receipts. |
+| [`v_supplier_performance`](#analyticsvsupplierperformance) | view | Grain: supplier. On-time %, defect %, first-time line fill % and average actual lead days over the trailing 12 months, measured from receipts. |
 | [`v_supplier_scorecard`](#analyticsvsupplierscorecard) | view | Grain: supplier. Measured on-time, quality, fill and lead time; six 0-100 component scores, weighted score and cohort (Strategic >= 82, Preferred >= 70, Approved >= 58, else Watchlist). |
 | [`v_supplier_spend`](#analyticsvsupplierspend) | view | Grain: supplier. Year-to-date spend: ordered value of POs approved since 1 January of the as-of year, excluding cancelled. |
 | [`v_transfers`](#analyticsvtransfers) | view | Grain: transfer order. Route, dates, status label and lines as JSON. |
@@ -334,7 +334,7 @@ Star schema, model outputs and the views the API may read. The public API's role
 
 ### `analytics.fact_inventory_daily`
 
-*materialised view.* Grain: day x location x product, end-of-day units. Refreshed nightly.
+*materialised view.* Grain: day x location x product, end-of-day units. Refreshed after every load.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -374,7 +374,7 @@ Star schema, model outputs and the views the API may read. The public API's role
 
 ### `analytics.dim_date`
 
-*table.* Calendar dimension (calendar fiscal year). Extended forward nightly.
+*table.* Calendar dimension (calendar fiscal year). Extended forward whenever the simulation advances; the published data is frozen at a cut-off (ADR 0007).
 
 | Column | Type | Notes |
 |---|---|---|
@@ -394,7 +394,7 @@ Star schema, model outputs and the views the API may read. The public API's role
 
 ### `analytics.forecast_accuracy`
 
-*table.* Grain: run x product x location x model. Back-test WAPE and bias per candidate model; chosen = the model used for that series.
+*table.* Grain: run x product x location x method. Back-test WAPE and bias for every method, and 16-week holdout totals for the forecast and seasonal naive. chosen marks the method used as the forecast: the combination of SES, 4-week mean and seasonal naive (ADR 0015).
 
 | Column | Type | Notes |
 |---|---|---|
@@ -402,21 +402,21 @@ Star schema, model outputs and the views the API may read. The public API's role
 | `product_id` | integer |  |
 | `location_id` | smallint |  |
 | `model` | text |  |
-| `wape` | numeric(10,4) | WAPE on the selection back-test (weeks before the holdout). Optimistic for the chosen model: it won on these weeks. |
+| `wape` | numeric(10,4) | WAPE on the back-test: 4 rolling origins x 8 weeks, on the weeks before the holdout. |
 | `bias` | numeric(10,4) |  |
 | `chosen` | boolean |  |
 | `backtest_actual` | numeric | Sum of actual demand over the back-test windows: the WAPE denominator, used to pool accuracy exactly across series. |
 | `promo_actual` | numeric | Actual demand in back-test weeks that had a promotion (the promotion-week WAPE denominator). |
 | `promo_abs_err` | numeric | Absolute forecast error in those weeks, with the promotion lift applied. |
-| `promo_abs_err_no_lift` | numeric | Absolute forecast error in those weeks if promotions were ignored (the previous method). |
-| `promo_lift` | numeric | Estimated lift beta for the series: demand = base x (1 + beta x weekly average discount). |
-| `holdout_actual` | numeric | Sum of actual demand over the holdout weeks (never used for model selection). The holdout WAPE denominator. |
-| `holdout_abs_err` | numeric | Sum of \|forecast - actual\| over the holdout weeks. NULL for models that were not scored on the holdout. |
+| `promo_abs_err_no_lift` | numeric | Absolute forecast error in those weeks if the promotion lift were not applied. |
+| `promo_lift` | numeric | Promotion lift beta applied to this series: pooled over the department's store series and shrunk towards the network (ADR 0016). Demand = base x (1 + beta x weekly average discount). |
+| `holdout_actual` | numeric | Sum of actual demand over the 16-week holdout at the end of the history. The holdout WAPE denominator. |
+| `holdout_abs_err` | numeric | Sum of \|forecast - actual\| over the holdout weeks. Scored for the forecast (the combination) and seasonal naive; NULL for other methods. |
 | `holdout_err` | numeric | Sum of (forecast - actual) over the holdout weeks: > 0 means over-forecasting. |
 
 ### `analytics.forecast_holdout_horizon`
 
-*table.* Holdout actual and absolute error by weeks ahead (1 = next week), per series and model.
+*table.* Grain: run x product x location x method x weeks ahead (1 = next week). Holdout actual and absolute error, for the forecast and seasonal naive.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -430,7 +430,7 @@ Star schema, model outputs and the views the API may read. The public API's role
 
 ### `analytics.forecast_weekly`
 
-*table.* Grain: run x product x location x week x model. Weekly demand forecast with an 80% prediction interval.
+*table.* Grain: run x product x location x week x method. Weekly demand forecast (method = combination, ADR 0015) with an 80% prediction interval and the promotion lift applied to planned promotion weeks.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -472,7 +472,7 @@ Star schema, model outputs and the views the API may read. The public API's role
 
 ### `analytics.policy_replay`
 
-*table.* Replay of the same simulated demand under two replenishment policies: "business" (the simulated planners' rule of thumb) and "engine" (this engine's recommendations). abc = ALL is the total; purchase_orders, transfers and ordering_cost are totals only.
+*table.* Grain: run x policy arm x ABC class. Replay of the same simulated demand under two replenishment policies: "business" (the simulated planners' rule of thumb) and "engine" (this engine's recommendations). abc = ALL is the total; purchase_orders, transfers and ordering_cost are totals only.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -850,7 +850,7 @@ Star schema, model outputs and the views the API may read. The public API's role
 
 ### `analytics.v_forecast`
 
-*view.* Grain: product x location x week. Latest forecast from the chosen model, with its back-test WAPE.
+*view.* Grain: product x location x week. Latest forecast (the combination, ADR 0015), with its back-test WAPE.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -866,7 +866,7 @@ Star schema, model outputs and the views the API may read. The public API's role
 
 ### `analytics.v_forecast_accuracy_series`
 
-*view.* 
+*view.* Grain: store series x forecasting method. Back-test WAPE and bias (4 rolling origins x 8 weeks before the holdout) for every method, 16-week holdout totals for the forecast and for seasonal naive, a flag (chosen) marking the method used as the forecast (the combination, ADR 0015), the product's ABC/XYZ class, and the series' 52-week demand used to weight accuracy.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -890,7 +890,7 @@ Star schema, model outputs and the views the API may read. The public API's role
 
 ### `analytics.v_forecast_holdout_horizon`
 
-*view.* 
+*view.* Grain: method x weeks ahead x forecast flag. Holdout actual and absolute error summed over store series, latest forecast run.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -1089,7 +1089,7 @@ Star schema, model outputs and the views the API may read. The public API's role
 
 ### `analytics.v_policy_replay`
 
-*view.* 
+*view.* Grain: policy arm x ABC class (ALL = total). The latest policy replay: business rule of thumb vs this engine on identical simulated demand.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -1219,7 +1219,7 @@ Star schema, model outputs and the views the API may read. The public API's role
 
 ### `analytics.v_supplier_performance`
 
-*view.* Trailing 12 months, measured from receipts.
+*view.* Grain: supplier. On-time %, defect %, first-time line fill % and average actual lead days over the trailing 12 months, measured from receipts.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -1385,7 +1385,3 @@ Pipeline state, job history and data-quality results.
 | `entity_type` | text |  |
 | `entity_id` | integer |  |
 | `plan` | jsonb |  |
-
-## Undocumented objects
-
-`analytics.v_forecast_accuracy_series`, `analytics.v_forecast_holdout_horizon`, `analytics.v_policy_replay`

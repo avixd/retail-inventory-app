@@ -11,7 +11,7 @@ Six documents, in reading order. **All data is simulated.** The API and database
 | 5 | [Cost](backend/cost.md) | Free-tier limits and why it can't bill | 3 min |
 | 6 | [At 50,000 SKUs](backend/scaling.md) | What survives at real-retailer scale, measured, and what replaces the rest | 4 min |
 
-**Reference:** [decision records](backend/adr/README.md) (14 ADRs) · [data pipeline](backend/data-pipeline.md) · [data dictionary](backend/data-dictionary.md) · [running it locally](backend/local-dev.md)
+**Reference:** [decision records](backend/adr/README.md) (15 ADRs) · [data pipeline](backend/data-pipeline.md) · [data dictionary](backend/data-dictionary.md) · [running it locally](backend/local-dev.md)
 
 **Archive:** design-era documents are kept for their reasoning in [archive/](archive/) and [backend/archive/](backend/archive/README.md). They are not maintained and differ from the build in ways listed there.
 

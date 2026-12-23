@@ -17,3 +17,4 @@ Short records of decisions made during the build that changed or sharpened the o
 | [0012](0012-monitoring-and-accessibility.md) | Free production monitoring; WCAG A/AA enforced in CI | Accepted |
 | [0013](0013-decision-tools.md) | Service-level and working-capital decision tools computed in the browser | Accepted |
 | [0014](0014-holdout-calibration-policy-replay.md) | True holdout accuracy, benchmark-calibrated economics, and a policy replay of engine vs business | Accepted |
+| [0015](0015-forecast-combination.md) | Forecast with a combination of three methods, not per-series selection | Accepted |

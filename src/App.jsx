@@ -8,7 +8,8 @@
  */
 import { lazy, useState } from "react";
 import Header from "./components/Header";
-import Sidebar, { NAV_ITEMS } from "./components/Sidebar";
+import Sidebar from "./components/Sidebar";
+import { NAV_ITEMS } from "./data/nav";
 import Section from "./components/Section";
 import { useDataStatus } from "./data/useDataStatus";
 import "./App.css";

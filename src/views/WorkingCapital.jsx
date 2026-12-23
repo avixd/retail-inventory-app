@@ -7,7 +7,8 @@
  */
 import { Banknote, Handshake, Building2, CalendarClock, Info } from "lucide-react";
 import ViewHead from "../components/ViewHead";
-import { LineViz, PALETTE } from "../components/Charts";
+import { LineViz } from "../components/Charts";
+import { PALETTE } from "../components/palette";
 import { CAD } from "../data/inventory";
 import { useMonthFiles, itemsOf } from "../data/useMonthFiles";
 import { workingCapital } from "../data/planning";
@@ -136,7 +137,7 @@ export default function WorkingCapital({ viewLabel }) {
         <summary><Info size={14} style={{ verticalAlign: "-2px" }} /> Definitions</summary>
         <ul>
           <li><b>Days inventory outstanding (DIO):</b> average inventory at cost ÷ average daily cost of goods sold, across stores and DCs (= network days of supply).</li>
-          <li><b>Days payable outstanding (DPO):</b> supplier payment terms weighted by year-to-date spend. Contractual, not observed payment behaviour; overdue invoices (Executive Summary) mean actual DPO is somewhat longer.</li>
+          <li><b>Days payable outstanding (DPO):</b> supplier payment terms weighted by year-to-date spend. Contractual, not observed payment behaviour; overdue invoices (Month-end summary) mean actual DPO is somewhat longer.</li>
           <li><b>Funded by suppliers:</b> open supplier invoices, i.e. stock received but not yet paid for. <b>Funded by the business</b> = inventory at cost − open invoices.</li>
           <li><b>Excess:</b> on hand above reorder point + economic order quantity, the most a position should hold right after a delivery.</li>
           <li><b>Age:</b> days since the DC bin last moved (put-away or pick), at the month-end. Store shelves turn within days and are excluded.</li>

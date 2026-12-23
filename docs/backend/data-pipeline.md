@@ -24,7 +24,7 @@ flowchart LR
         API["Read-only API<br/>/api/v1/*"]
         Snap["Month-end snapshots<br/>12 × public/snapshot/&lt;date&gt;/"]
     end
-    App["6 · Dashboard<br/>Executive Summary + 9 views"]
+    App["6 · Dashboard<br/>4 decision areas, 13 views"]
 
     Cat --> Sim --> Led & Tx
     Led & Tx --> Facts --> Models
@@ -38,11 +38,11 @@ flowchart LR
 | 1. Generate | `pipeline/retail_pipeline/generate/` | Seed number, start date | Rows for every core table, plus the simulator's future events (`ops.sim_plan`). `realism.py` adds product-level weekly demand shocks by volatility profile and the dated cost/price schedule ([ADR 0011](adr/0011-demand-realism.md), [ADR 0009](adr/0009-scd2-cost-price-history.md)) | `seed` once, then `nightly` per day |
 | 2. Record | migrations 0001, 0009 | Generated rows (bulk `COPY`) | Normalised core tables; stock only ever changes by inserting ledger rows; cost/price changes append to `product_price_history` | Same transaction as stage 1 |
 | 3a. Facts | `analytics.refresh_facts()` | Core tables | `fact_inventory_daily` (materialised), `fact_sales_daily` (COGS at the cost in force on the sale date), `fact_po_line`, `dim_*`, `dim_product_scd2` | Every load |
-| 3b. Models | `pipeline/retail_pipeline/analytics/` | Facts | ABC-XYZ classes, 300 weekly forecasts with 80% intervals and back-test accuracy, reorder policy per SKU-site, monthly KPIs per site | Every load (`--skip-analytics` to defer), or `analyze --as-of` |
+| 3b. Models | `pipeline/retail_pipeline/analytics/` | Facts | ABC-XYZ classes, 300 weekly forecasts with 80% intervals, back-test and 16-week holdout accuracy, reorder policy per SKU-site, monthly KPIs per site, and the policy replay | Every load (`--skip-analytics` to defer), or `analyze --as-of` |
 | 4. Check | `pipeline/retail_pipeline/dq.py` | Everything above | `ops.dq_result`; any **error** rolls the run back | Every load |
 | 5a. Serve | `backend/app/` | `analytics.v_*` only, as `app_reader` | JSON, `GET` only, ETag, cached, rate-limited | On request (when deployed) |
-| 5b. Snapshot | `backend/app/export_snapshot.py`, `scripts/build-history-snapshots.sh` | The API, in-process | 11 JSON files per month-end, plus `index.json` | On release only |
-| 6. Display | front end `src/data/` | Snapshot (or live API for the latest month) | Views and the Executive Summary | In the browser |
+| 5b. Snapshot | `backend/app/export_snapshot.py`, `scripts/build-history-snapshots.sh` | The API, in-process | 14 JSON files per month-end with a SHA-256 manifest, plus `index.json` | On release only |
+| 6. Display | front end `src/data/` | Snapshot (or live API for the latest month) | Four decision areas: Order today, Inventory & cash, Forecast & service, Suppliers | In the browser |
 
 Data is **frozen at 31 Oct 2026** ([ADR 0007](adr/0007-frozen-dataset-cut-off.md)). Nothing runs on a schedule; opening the app never touches a database.
 
@@ -69,9 +69,10 @@ All eleven run inside the load's transaction, after the analytics, so a failure 
 | Model | Method | Output used by |
 |---|---|---|
 | ABC-XYZ | A/B/C by cumulative share of trailing 12-month revenue (80/95/100%); X/Y/Z by coefficient of variation of weekly demand over 26 weeks (≤ 0.5 / ≤ 1.0 / above) | Service-level targets; product segments |
-| Forecast | Per SKU-site series, candidates compared on a rolling-origin back-test (4 origins × 8-week horizon) (seasonal naive, simple exponential smoothing, Holt-Winters, Croston-SBA for intermittent demand); lowest WAPE wins. Promotions: demand = base × (1 + β × weekly discount), β estimated per series without look-ahead, removed before fitting and re-applied to planned promotion weeks ([ADR 0010](adr/0010-promotion-aware-forecasting.md)) | Forecast view (Phase 2); accuracy reported against the seasonal-naive baseline |
-| Replenishment | Service level by ABC class (A 98%, B 95%, C 90%); safety stock = z·√(L·σd² + d²·σL²); reorder point = d·L + SS; EOQ = √(2·D·S / H) | Product reorder points, reorder queue, sales at risk |
-| KPIs | Per site per month: turns, days of supply, GMROI, stock-out rate. Network: margin and COGS over store **and** DC inventory | Executive Summary, overview |
+| Forecast | Per SKU-site series, weekly: the mean of simple exponential smoothing, the 4-week moving average and seasonal naive ([ADR 0015](adr/0015-forecast-combination.md)). Holt-Winters and Croston-SBA are back-tested for comparison. Scored on a rolling-origin back-test (4 origins × 8 weeks) and once on a 16-week holdout ([ADR 0014](adr/0014-holdout-calibration-policy-replay.md)). Promotions: demand = base × (1 + β × weekly discount), β pooled by department and shrunk towards the network, estimated without look-ahead, removed before fitting and re-applied to planned promotion weeks ([ADR 0010](adr/0010-promotion-aware-forecasting.md), [ADR 0016](adr/0016-promotion-lift-by-department.md)) | Forecast accuracy view; accuracy reported against the seasonal-naive baseline |
+| Replenishment | Service level by ABC class (A 98%, B 95%, C 90%); safety stock = z·√(L·σd² + d²·σL²); reorder point = d·L + SS; EOQ = √(2·D·S / H) | Order today, replenishment plan, sales at risk |
+| Policy replay | The same simulated demand over the last 182 days, replayed under the business's rule of thumb and under this engine; compares margin, lost sales, inventory and ordering cost ([ADR 0014](adr/0014-holdout-calibration-policy-replay.md)) | Policy replay view; headline on Order today |
+| KPIs | Per site per month: turns, days of supply, GMROI, stock-out rate. Network: margin and COGS over store **and** DC inventory | Month-end summary, working capital, site performance |
 
 Details and maths: [low-level-design.md §4](archive/low-level-design.md).
 
@@ -81,21 +82,24 @@ Every figure on screen comes from one function over one file, which comes from o
 
 | On screen | Front end | File / route | SQL view |
 |---|---|---|---|
+| What to order today | `decisions.js` → `orderToday`, `workedScenario` | `replenishment.json`, `dataset.json` | `v_replenishment`, `v_ds_products` |
+| Policy replay | `decisions.js` → `replayHeadline`; Policy replay view | `policy-replay.json` → `/api/v1/analytics/policy-replay` | `v_policy_replay` |
+| Holdout accuracy by horizon and class | Forecast accuracy view | `forecast-accuracy.json` → `/api/v1/forecast/accuracy` | `v_forecast_accuracy_series`, `v_forecast_holdout_horizon` |
 | Inventory investment | `summary.js` → `inventoryInvestment` | `dataset.json` → `/api/v1/dataset` | `v_ds_stock`, `v_ds_products` |
 | Sales at risk | `salesAtRisk` | `replenishment.json` → `/api/v1/replenishment/recommendations` | `v_replenishment` |
 | GMROI, turns, stock-out rate | `monthKpis`, `kpiTrend` | `kpis-network.json` → `/api/v1/analytics/kpis/network` | `v_kpi_network_monthly` |
 | Supplier concentration | `supplierConcentration` | `spend-pareto.json`, `scorecard.json` | `v_spend_pareto`, `v_supplier_scorecard` |
 | Overdue payables | `payables` | `procurement-summary.json` → `/api/v1/procurement/summary` | `v_payables_by_terms` |
 | KPI scorecard and targets | `kpiScorecard`, `dataDerivedTarget` | `kpis-network.json` | `v_kpi_network_monthly` |
-| Forecast accuracy and bias | Demand Forecast view | `forecast-accuracy.json` → `/api/v1/forecast/accuracy` | `v_forecast_accuracy_series` |
-| Forecast vs actual chart | Demand Forecast view | `forecast-network.json` → `/api/v1/forecast/network` | `v_forecast_network_weekly` |
-| Replenishment plan | Replenishment Plan view | `replenishment.json` (all pages) | `v_replenishment` |
-| ABC-XYZ matrix | Inventory Health view | `abc-xyz.json` | `v_abc_xyz` |
-| Site KPIs | Site Performance view | `kpis.json` | `v_inventory_kpis` |
+| Forecast accuracy and bias | Forecast accuracy view | `forecast-accuracy.json` → `/api/v1/forecast/accuracy` | `v_forecast_accuracy_series` |
+| Forecast vs actual chart | Forecast accuracy view | `forecast-network.json` → `/api/v1/forecast/network` | `v_forecast_network_weekly` |
+| Replenishment plan | Full replenishment plan tab | `replenishment.json` (all pages) | `v_replenishment` |
+| ABC-XYZ matrix | Inventory health tab | `abc-xyz.json` | `v_abc_xyz` |
+| Site KPIs | Site performance tab | `kpis.json` | `v_inventory_kpis` |
 | Service-level simulator | `serviceLevelAnalysis` | `replenishment.json`, `dataset.json` | `v_replenishment`, `v_ds_products` |
 | Working capital | `workingCapital` | `dataset.json`, `replenishment.json`, `procurement-summary.json`, `kpis-network.json` | `v_ds_*`, `v_replenishment`, `v_payables_by_terms`, `v_kpi_network_monthly` |
-| Data trust panel | Executive Summary | `data-quality.json` → `/api/v1/data-quality` | `v_data_quality` (latest **successful** load) |
-| Reorder queue, overview, P2P, suppliers | `inventory.js` selectors | `dataset.json` | `v_ds_*` |
+| Data trust panel | Month-end summary | `data-quality.json` → `/api/v1/data-quality` | `v_data_quality` (latest **successful** load) |
+| Stock overview, purchase orders, suppliers | `inventory.js` selectors | `dataset.json` | `v_ds_*` |
 
 Column-level definitions: [data-dictionary.md](data-dictionary.md) (generated from the schema's own comments). KPI definitions, the KPI tree and target rules: [metrics.md](metrics.md) (generated from `metrics/metrics.toml`).
 

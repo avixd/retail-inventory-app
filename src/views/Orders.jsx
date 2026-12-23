@@ -10,7 +10,8 @@ import {
   CheckCircle2, X, Building2, CalendarClock, Timer,
 } from "lucide-react";
 import ViewHead from "../components/ViewHead";
-import { ChartCard, BarViz, PALETTE } from "../components/Charts";
+import { ChartCard, BarViz } from "../components/Charts";
+import { PALETTE } from "../components/palette";
 import {
   PRODUCTS, SUPPLIERS, PURCHASE_ORDERS, INVOICES,
   supplierName, skuName, poTotal, poUnits, statusPill, CAD,

@@ -17,8 +17,8 @@ export default function Header() {
 
       <header className="topbar">
         <div className="topbar__welcome">
-          <span className="topbar__eyebrow">Welcome</span>
-          <strong>Inventory Control · Demo</strong>
+          <span className="topbar__eyebrow">Portfolio project</span>
+          <strong>Retail Inventory Control Tower</strong>
         </div>
 
         <div className="topbar__right">

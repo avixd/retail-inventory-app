@@ -8,7 +8,8 @@
 import { useState } from "react";
 import { Package, Store, Warehouse, DollarSign, TriangleAlert, Filter, RotateCcw } from "lucide-react";
 import ViewHead from "../components/ViewHead";
-import { ChartCard, DonutViz, BarViz, AreaViz, PALETTE } from "../components/Charts";
+import { ChartCard, DonutViz, BarViz, AreaViz } from "../components/Charts";
+import { PALETTE } from "../components/palette";
 import {
   PRODUCTS, STOCK_TREND, STORES, DCS,
   scopedRows, onShelfByStore, offShelfByWarehouse,

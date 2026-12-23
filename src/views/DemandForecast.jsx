@@ -11,7 +11,8 @@
 import { useMemo, useState } from "react";
 import { Target, Gauge, TrendingDown, Layers, Info } from "lucide-react";
 import ViewHead from "../components/ViewHead";
-import { ForecastViz, LineViz, PALETTE } from "../components/Charts";
+import { ForecastViz, LineViz } from "../components/Charts";
+import { PALETTE } from "../components/palette";
 import { PRODUCTS } from "../data/inventory";
 import { useMonthFiles, itemsOf } from "../data/useMonthFiles";
 
@@ -33,7 +34,7 @@ export default function DemandForecast({ viewLabel }) {
   const { loading, files } = useMonthFiles(["forecast-accuracy.json", "forecast-network.json"]);
   const acc = files["forecast-accuracy.json"];
   const network = itemsOf(files["forecast-network.json"]);
-  const bySku = acc?.bySku ?? [];
+  const bySku = useMemo(() => acc?.bySku ?? [], [acc]);
   const defaultSku = useMemo(
     () => [...bySku].sort((a, b) => b.units52w - a.units52w)[0]?.sku ?? "", [bySku]);
   const [picked, setPicked] = useState("");

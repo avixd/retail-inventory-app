@@ -12,7 +12,8 @@ import {
   Wallet, TriangleAlert, PackageX, TrendingUp, Handshake, ReceiptText, ArrowRight, Info,
 } from "lucide-react";
 import ViewHead from "../components/ViewHead";
-import { LineViz, PALETTE } from "../components/Charts";
+import { LineViz } from "../components/Charts";
+import { PALETTE } from "../components/palette";
 import { CAD } from "../data/inventory";
 import { useDataStatus } from "../data/useDataStatus";
 import { snapshotFile } from "../data/dataSource";
@@ -214,7 +215,7 @@ export default function ExecutiveSummary({ viewLabel, onNavigate }) {
     <>
       <ViewHead
         viewLabel={viewLabel}
-        title="Executive Summary"
+        title="Month-end summary"
         desc={month
           ? prevMonth
             ? `Where the business stands at ${longDate(month)}, what moved since ${longDate(prevMonth)}, and where to act.`

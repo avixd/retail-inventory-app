@@ -1,0 +1,120 @@
+/// One row per supplier: terms, quoted lead time and the scorecard measured from receipts.
+table Supplier
+	lineageTag: 4986bd33-0e1b-58b6-bc96-fbe05e37f7a5
+
+	/// On-time receipt rate, weighted by purchase orders received.
+	measure 'Supplier On-time % (weighted)' = DIVIDE ( SUMX ( Supplier, Supplier[On-time %] * Supplier[POs Received] ), SUM ( Supplier[POs Received] ) ) / 100
+		formatString: 0.0%
+		displayFolder: Suppliers
+		lineageTag: 342aa463-bc67-53a9-b25c-c78eb4938d09
+
+	column 'Supplier ID'
+		dataType: string
+		lineageTag: 6a079e5f-16d1-5e3f-8c97-349e0e763fe7
+		summarizeBy: none
+		sourceColumn: id
+
+		annotation SummarizationSetBy = Automatic
+
+	column Supplier
+		dataType: string
+		lineageTag: ac509b74-f46c-512b-80fe-f0bcd145e76f
+		summarizeBy: none
+		sourceColumn: name
+
+		annotation SummarizationSetBy = Automatic
+
+	column Terms
+		dataType: string
+		lineageTag: 5ada1978-047d-5171-aeec-f1b4ef090a33
+		summarizeBy: none
+		sourceColumn: terms
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Quoted Lead Days'
+		dataType: int64
+		formatString: 0
+		lineageTag: b4e5a043-527b-5857-879c-5ce823a07a63
+		summarizeBy: none
+		sourceColumn: leadDays
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'POs Received'
+		dataType: int64
+		formatString: #,0
+		lineageTag: 6d382dde-54bb-5b35-86e7-63c29edd7964
+		summarizeBy: sum
+		sourceColumn: posReceived
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'On-time %'
+		dataType: double
+		formatString: 0.0
+		lineageTag: b1acba68-1eb1-5849-8292-f4a6c09e09cc
+		summarizeBy: none
+		sourceColumn: onTimePct
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Defect %'
+		dataType: double
+		formatString: 0.0
+		lineageTag: 3260e18f-3c67-51e3-9f5b-0208509e1dc1
+		summarizeBy: none
+		sourceColumn: defectPct
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Line Fill %'
+		dataType: double
+		formatString: 0.0
+		lineageTag: d60a0379-2c11-57b3-baa0-84163a055ee3
+		summarizeBy: none
+		sourceColumn: lineFillPct
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Actual Lead Days'
+		dataType: double
+		formatString: 0.0
+		lineageTag: cc772b18-e0ed-5c9d-9270-9ebf7c1db297
+		summarizeBy: none
+		sourceColumn: actualLeadDays
+
+		annotation SummarizationSetBy = Automatic
+
+	column Score
+		dataType: int64
+		formatString: 0
+		lineageTag: 7ab728d5-081c-52bc-8fe5-d2f11457f9ef
+		summarizeBy: none
+		sourceColumn: score
+
+		annotation SummarizationSetBy = Automatic
+
+	column Cohort
+		dataType: string
+		lineageTag: f12d64de-d2e6-5250-95e2-32404652fe74
+		summarizeBy: none
+		sourceColumn: cohort
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Supplier = m
+		mode: import
+		source =
+				let
+				    Suppliers = Table.SelectColumns(Table.FromRecords(Snapshot("dataset.json")[suppliers]), {"id", "name", "terms", "leadDays"}),
+				    Scorecard = Table.FromRecords(Snapshot("scorecard.json")),
+				    Joined = Table.NestedJoin(Suppliers, {"id"}, Scorecard, {"supplierId"}, "s", JoinKind.LeftOuter),
+				    Expanded = Table.ExpandTableColumn(Joined, "s", {"posReceived", "onTimePct", "defectPct", "lineFillPct", "actualLeadDays", "score", "cohort"}),
+				    Typed = Table.TransformColumnTypes(Expanded, {{"id", type text}, {"name", type text}, {"terms", type text},
+				        {"leadDays", Int64.Type}, {"posReceived", Int64.Type}, {"onTimePct", type number}, {"defectPct", type number},
+				        {"lineFillPct", type number}, {"actualLeadDays", type number}, {"score", Int64.Type}, {"cohort", type text}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table

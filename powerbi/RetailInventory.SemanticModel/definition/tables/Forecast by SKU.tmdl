@@ -1,0 +1,59 @@
+/// Back-test accuracy per SKU (pooled over its store series): the forecast against seasonal naive.
+table 'Forecast by SKU'
+	lineageTag: f8a771b6-ecbc-555a-9c0a-c1858b37b2e0
+
+	column SKU
+		dataType: string
+		lineageTag: 4086f03b-ae1c-52cb-b4bf-5859a989525d
+		summarizeBy: none
+		sourceColumn: sku
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Forecast WAPE'
+		dataType: double
+		formatString: 0.0%
+		lineageTag: 2f6f7cce-3605-5b8a-91db-f59456d721d1
+		summarizeBy: none
+		sourceColumn: chosenWape
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Baseline WAPE'
+		dataType: double
+		formatString: 0.0%
+		lineageTag: 03be7c26-cf69-548e-8b3a-7b95eb2ca508
+		summarizeBy: none
+		sourceColumn: baselineWape
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Forecast Bias'
+		dataType: double
+		formatString: 0.0%
+		lineageTag: 3e4285b8-f878-5abd-bb14-adcd573dd481
+		summarizeBy: none
+		sourceColumn: chosenBias
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Units 52W'
+		dataType: int64
+		formatString: #,0
+		lineageTag: 4dd4f48f-dc1c-593c-8d9c-16e7c1467aa6
+		summarizeBy: sum
+		sourceColumn: units52W
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Forecast by SKU' = m
+		mode: import
+		source =
+				let
+				    Rows = Table.SelectColumns(Table.FromRecords(Snapshot("forecast-accuracy.json")[bySku]), {"sku", "chosenWape", "baselineWape", "chosenBias", "units52W"}),
+				    Typed = Table.TransformColumnTypes(Rows, {{"sku", type text}, {"chosenWape", type number}, {"baselineWape", type number},
+				        {"chosenBias", type number}, {"units52W", Int64.Type}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table

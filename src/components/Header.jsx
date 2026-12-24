@@ -1,5 +1,5 @@
 /** Top application bar (branding + global chrome). Presentational only. */
-import { Boxes, Search, Bell } from "lucide-react";
+import { Boxes } from "lucide-react";
 import DataStatus from "./DataStatus";
 
 export default function Header() {
@@ -23,12 +23,6 @@ export default function Header() {
 
         <div className="topbar__right">
           <DataStatus />
-          <div className="topbar__search">
-            <Search size={15} />
-            <input placeholder="Search SKUs…" aria-label="Search SKUs" />
-          </div>
-          <Bell size={18} color="var(--ink-500)" />
-          <div className="avatar" title="Signed in user">IC</div>
         </div>
       </header>
     </>

@@ -33,7 +33,7 @@ export function reasonFor(r) {
  * The order list: every position the policy says to order today (status OUT or
  * BELOW_ROP with a recommended quantity), most urgent first, then by value.
  * "At risk" = demand over one lead time that current stock can't cover, at retail
- * price: max(0, d x L - on hand) x price (the Executive Summary's sales at risk).
+ * price: max(0, d x L - on hand) x price (the month-end summary's sales at risk).
  */
 export function orderToday(replenishment, dataset) {
   const prod = productIndex(dataset);

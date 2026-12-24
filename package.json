@@ -10,6 +10,7 @@
     "test:unit": "node --test tests/summary.test.mjs tests/planning.test.mjs tests/decisions.test.mjs tests/snapshots.test.mjs",
     "test:api": "node --test tests/api-contract.test.mjs",
     "test:a11y": "node scripts/a11y-audit.mjs",
+    "test:e2e": "node scripts/e2e.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

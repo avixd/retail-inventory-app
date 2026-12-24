@@ -1,0 +1,172 @@
+/// One row per stock position (SKU x site) at the month-end, with the engine's reorder policy and recommendation.
+table Position
+	lineageTag: 0101fca7-50d9-512e-973d-cf5f8d17e084
+
+	/// Positions the policy says to order today: out of stock or below the reorder point, with a recommended quantity (app: What will run out?).
+	measure 'Positions to Order' = COUNTROWS ( FILTER ( Position, Position[Status] IN { "OUT", "BELOW_ROP" } && Position[Recommended Qty] > 0 ) )
+		formatString: #,0
+		displayFolder: Order today
+		lineageTag: 41e7ff25-e149-5120-bdf2-067fdc7a0bf9
+
+	/// Of the positions to order, those with no stock on hand.
+	measure 'Positions Out of Stock' = COUNTROWS ( FILTER ( FILTER ( Position, Position[Status] IN { "OUT", "BELOW_ROP" } && Position[Recommended Qty] > 0 ), Position[Status] = "OUT" ) )
+		formatString: #,0
+		displayFolder: Order today
+		lineageTag: 08e65bc9-7f7f-5704-979e-249d5f68961a
+
+	/// Cost of today's recommended orders (app: What should I order today?).
+	measure 'Order Value' = SUMX ( FILTER ( Position, Position[Status] IN { "OUT", "BELOW_ROP" } && Position[Recommended Qty] > 0 ), Position[Recommended Value] )
+		formatString: \$#,0
+		displayFolder: Order today
+		lineageTag: 54bbdf94-3906-5ab0-88cd-ce4709f17426
+
+	/// Demand over one lead time that current stock cannot cover, at retail price: max(0, d x L - on hand) x price (app: What is it worth?).
+	measure 'Sales at Risk' =
+			SUMX ( FILTER ( Position, Position[Status] IN { "OUT", "BELOW_ROP" } && Position[Recommended Qty] > 0 ),
+			    MAX ( 0, Position[Avg Daily Demand] * Position[Lead Time Days] - Position[On Hand] )
+			        * RELATED ( Product[Unit Price] ) )
+		formatString: \$#,0
+		displayFolder: Order today
+		lineageTag: 835c5c7b-2fa0-58f2-b420-a55b273227a2
+
+	/// Units on hand across positions.
+	measure 'Stock on Hand (units)' = SUMX ( Position, MAX ( 0, Position[On Hand] ) )
+		formatString: #,0
+		displayFolder: Stock
+		lineageTag: 6d608341-f368-5198-83ca-ddf313c230b1
+
+	/// Value of units on hand at current unit cost (store and DC shelves; excludes stock in transit).
+	measure 'Stock on Hand (cost)' = SUMX ( Position, MAX ( 0, Position[On Hand] ) * RELATED ( Product[Unit Cost] ) )
+		formatString: \$#,0
+		displayFolder: Stock
+		lineageTag: 156df351-5020-5e10-9b91-e355cec951ed
+
+	column SKU
+		dataType: string
+		lineageTag: 6e35c918-afea-5eb2-bda2-86f71de274eb
+		summarizeBy: none
+		sourceColumn: sku
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Location ID'
+		dataType: string
+		lineageTag: 38d0d877-2669-50c5-8a56-dc85da0688b9
+		summarizeBy: none
+		sourceColumn: location
+
+		annotation SummarizationSetBy = Automatic
+
+	column Status
+		dataType: string
+		lineageTag: 816b68dd-6d7d-52cf-8e68-05042688a6db
+		summarizeBy: none
+		sourceColumn: status
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Service Level'
+		dataType: double
+		formatString: 0%
+		lineageTag: c6a0613c-d6c8-528d-a409-d059d1e56a59
+		summarizeBy: none
+		sourceColumn: serviceLevel
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Avg Daily Demand'
+		dataType: double
+		formatString: #,0.0
+		lineageTag: 8e28e7e4-6311-5bad-ab1a-b3888332d9cd
+		summarizeBy: none
+		sourceColumn: avgDailyDemand
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Lead Time Days'
+		dataType: double
+		formatString: 0.0
+		lineageTag: d2ecccab-3fce-58e8-9b91-3b4404c14e6b
+		summarizeBy: none
+		sourceColumn: leadTimeMean
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Safety Stock'
+		dataType: int64
+		formatString: #,0
+		lineageTag: 5f77c965-4a6a-5eca-ab06-4a7b1b0be348
+		summarizeBy: sum
+		sourceColumn: safetyStock
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Reorder Point'
+		dataType: int64
+		formatString: #,0
+		lineageTag: fe56d4e5-6ac2-5657-bfaa-542d8d58098a
+		summarizeBy: sum
+		sourceColumn: reorderPoint
+
+		annotation SummarizationSetBy = Automatic
+
+	column EOQ
+		dataType: int64
+		formatString: #,0
+		lineageTag: 500a09ed-a6e8-5cfa-b6f8-7cd66a62712c
+		summarizeBy: sum
+		sourceColumn: eoq
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'On Hand'
+		dataType: int64
+		formatString: #,0
+		lineageTag: cb9909be-9d4f-5140-89d4-d66eb2c8f7d4
+		summarizeBy: sum
+		sourceColumn: onHand
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Inventory Position'
+		dataType: int64
+		formatString: #,0
+		lineageTag: 7f822f95-5f17-5c98-b0d2-cb1a639b9698
+		summarizeBy: sum
+		sourceColumn: inventoryPosition
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Recommended Qty'
+		dataType: int64
+		formatString: #,0
+		lineageTag: 331f7863-f4bc-59f7-984e-49bfd4f9e095
+		summarizeBy: sum
+		sourceColumn: recommendedQty
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Recommended Value'
+		dataType: double
+		formatString: \$#,0
+		lineageTag: ea608e29-0762-595a-9df8-fd5b776360fe
+		summarizeBy: sum
+		sourceColumn: recommendedValue
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Position = m
+		mode: import
+		source =
+				let
+				    Items = Table.FromRecords(Snapshot("replenishment.json")[items]),
+				    Kept = Table.SelectColumns(Items, {"sku", "location", "status", "serviceLevel", "avgDailyDemand", "leadTimeMean",
+				        "safetyStock", "reorderPoint", "eoq", "onHand", "inventoryPosition", "recommendedQty", "recommendedValue"}),
+				    Typed = Table.TransformColumnTypes(Kept, {{"sku", type text}, {"location", type text}, {"status", type text},
+				        {"serviceLevel", type number}, {"avgDailyDemand", type number}, {"leadTimeMean", type number},
+				        {"safetyStock", Int64.Type}, {"reorderPoint", Int64.Type}, {"eoq", Int64.Type}, {"onHand", Int64.Type},
+				        {"inventoryPosition", Int64.Type}, {"recommendedQty", Int64.Type}, {"recommendedValue", type number}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table

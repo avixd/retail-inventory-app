@@ -37,6 +37,9 @@ const SECTIONS = {
     { id: "perf", label: "Supplier performance", component: v(() => import("./views/SupplierPerformance")) },
     { id: "orders", label: "Purchase orders", component: v(() => import("./views/Orders")) },
   ],
+  yours: [
+    { id: "upload", label: "Plan from your file", component: v(() => import("./views/YourData")) },
+  ],
 };
 
 // Links written for the earlier sixteen-view layout keep working.

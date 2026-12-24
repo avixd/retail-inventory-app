@@ -280,7 +280,7 @@ Star schema, model outputs and the views the API may read. The public API's role
 | [`forecast_weekly`](#analyticsforecastweekly) | table | Grain: run x product x location x week x method. Weekly demand forecast (method = combination, ADR 0015) with an 80% prediction interval and the promotion lift applied to planned promotion weeks. |
 | [`inventory_kpi_monthly`](#analyticsinventorykpimonthly) | table | Grain: run x month x location. Annualised turns and GMROI, days of supply and stock-out rate per site. |
 | [`model_run`](#analyticsmodelrun) | table | Grain: model run. Which model ran, as of which date, with which parameters; outputs below are keyed by run_id. |
-| [`policy_replay`](#analyticspolicyreplay) | table | Grain: run x policy arm x ABC class. Replay of the same simulated demand under two replenishment policies: "business" (the simulated planners' rule of thumb) and "engine" (this engine's recommendations). abc = ALL is the total; purchase_orders, transfers and ordering_cost are totals only. |
+| [`policy_replay`](#analyticspolicyreplay) | table | Grain: run x policy arm x ABC class. Replay of the same simulated demand under three replenishment policies: "business" (the simulated planners' rule of thumb), "engine" (this engine's recommendations, reviewed daily) and "engine_weekly" (the same engine, each supplier ordered from on one fixed day a week). abc = ALL is the total; purchase_orders, transfers and ordering_cost are totals only. |
 | [`product_classification`](#analyticsproductclassification) | table | Grain: run x product. ABC (share of trailing 12-month revenue) and XYZ (coefficient of variation of weekly demand) classes. |
 | [`replenishment_recommendation`](#analyticsreplenishmentrecommendation) | table | Grain: run x product x location. Statistical policy (service level by ABC class, safety stock, reorder point, EOQ) and the order it implies today. |
 | [`dim_location`](#analyticsdimlocation) | view | Grain: site. Location dimension (DCs and stores) with region and serving DC. |
@@ -319,7 +319,7 @@ Star schema, model outputs and the views the API may read. The public API's role
 | [`v_po_cycle_time`](#analyticsvpocycletime) | view | Single row: average days from PO creation to closure, over POs closed in the last 12 months. |
 | [`v_po_pipeline`](#analyticsvpopipeline) | view | Grain: lifecycle stage. Count and value of POs per stage (draft to closed). |
 | [`v_po_status_label`](#analyticsvpostatuslabel) | view | Grain: PO status code. Display label used by the dashboard. |
-| [`v_policy_replay`](#analyticsvpolicyreplay) | view | Grain: policy arm x ABC class (ALL = total). The latest policy replay: business rule of thumb vs this engine on identical simulated demand. |
+| [`v_policy_replay`](#analyticsvpolicyreplay) | view | Grain: policy arm x ABC class (ALL = total). The latest policy replay: business rule of thumb vs this engine (daily and weekly ordering) on identical simulated demand. |
 | [`v_purchase_orders`](#analyticsvpurchaseorders) | view | Grain: purchase order. Header, supplier, status label, lines as JSON and totals. |
 | [`v_reorder_alerts`](#analyticsvreorderalerts) | view | Grain: product. Network on hand vs reorder point, alert level and suggested order quantity and value. |
 | [`v_replenishment`](#analyticsvreplenishment) | view | Grain: product x location. Latest replenishment recommendation with codes instead of ids. |
@@ -472,7 +472,7 @@ Star schema, model outputs and the views the API may read. The public API's role
 
 ### `analytics.policy_replay`
 
-*table.* Grain: run x policy arm x ABC class. Replay of the same simulated demand under two replenishment policies: "business" (the simulated planners' rule of thumb) and "engine" (this engine's recommendations). abc = ALL is the total; purchase_orders, transfers and ordering_cost are totals only.
+*table.* Grain: run x policy arm x ABC class. Replay of the same simulated demand under three replenishment policies: "business" (the simulated planners' rule of thumb), "engine" (this engine's recommendations, reviewed daily) and "engine_weekly" (the same engine, each supplier ordered from on one fixed day a week). abc = ALL is the total; purchase_orders, transfers and ordering_cost are totals only.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -1089,7 +1089,7 @@ Star schema, model outputs and the views the API may read. The public API's role
 
 ### `analytics.v_policy_replay`
 
-*view.* Grain: policy arm x ABC class (ALL = total). The latest policy replay: business rule of thumb vs this engine on identical simulated demand.
+*view.* Grain: policy arm x ABC class (ALL = total). The latest policy replay: business rule of thumb vs this engine (daily and weekly ordering) on identical simulated demand.
 
 | Column | Type | Notes |
 |---|---|---|

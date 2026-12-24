@@ -1,0 +1,68 @@
+/// Monthly KPIs per site for the 12 months to the month-end (calendar month).
+table 'Site KPI'
+	lineageTag: d7c6dfd3-3249-5398-9132-718d3925ed9b
+
+	column Month
+		dataType: dateTime
+		formatString: mmm yyyy
+		lineageTag: dba32b37-dc60-5e57-8d6c-a5fad5352515
+		summarizeBy: none
+		sourceColumn: month
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Location ID'
+		dataType: string
+		lineageTag: f58ac294-0ade-5b41-b6eb-8d72ce87aa51
+		summarizeBy: none
+		sourceColumn: location
+
+		annotation SummarizationSetBy = Automatic
+
+	column Turns
+		dataType: double
+		formatString: 0.00
+		lineageTag: 849c22ec-2286-5bc7-a933-032b7abd57e2
+		summarizeBy: none
+		sourceColumn: turns
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Days of Supply'
+		dataType: double
+		formatString: 0.0
+		lineageTag: cea8c44b-0ec1-5762-9393-20f907ced61a
+		summarizeBy: none
+		sourceColumn: daysOfSupply
+
+		annotation SummarizationSetBy = Automatic
+
+	column GMROI
+		dataType: double
+		formatString: 0.00
+		lineageTag: a862e198-aabe-50f0-bb12-26ec1359d850
+		summarizeBy: none
+		sourceColumn: gmroi
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Stock-out Rate'
+		dataType: double
+		formatString: 0.0%
+		lineageTag: 2ab264dc-a8a1-517c-a727-bfe10dd37742
+		summarizeBy: none
+		sourceColumn: stockoutRate
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Site KPI' = m
+		mode: import
+		source =
+				let
+				    Rows = Table.SelectColumns(Table.FromRecords(Snapshot("kpis.json")), {"month", "location", "turns", "daysOfSupply", "gmroi", "stockoutRate"}),
+				    Typed = Table.TransformColumnTypes(Rows, {{"month", type date}, {"location", type text}, {"turns", type number},
+				        {"daysOfSupply", type number}, {"gmroi", type number}, {"stockoutRate", type number}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table

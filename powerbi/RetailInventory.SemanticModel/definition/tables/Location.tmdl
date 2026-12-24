@@ -1,0 +1,56 @@
+/// One row per site: the 3 distribution centres and 5 stores.
+table Location
+	lineageTag: 0bba593e-7a4a-535f-bb42-e7470e6409ae
+
+	column 'Location ID'
+		dataType: string
+		lineageTag: 378a2e0f-bdb8-5e2a-90b8-80b0cbadd458
+		summarizeBy: none
+		sourceColumn: id
+
+		annotation SummarizationSetBy = Automatic
+
+	column Location
+		dataType: string
+		lineageTag: 42b2c427-80bd-57d8-b165-22bd64638e71
+		summarizeBy: none
+		sourceColumn: name
+
+		annotation SummarizationSetBy = Automatic
+
+	column Type
+		dataType: string
+		lineageTag: ac8dfe04-f197-5f26-abc0-d302ee203360
+		summarizeBy: none
+		sourceColumn: type
+
+		annotation SummarizationSetBy = Automatic
+
+	column City
+		dataType: string
+		lineageTag: e66896ff-2512-5531-8075-0c3199705bae
+		summarizeBy: none
+		sourceColumn: city
+
+		annotation SummarizationSetBy = Automatic
+
+	column Region
+		dataType: string
+		lineageTag: 62b6ebde-539f-5c64-8814-c642e3b578c4
+		summarizeBy: none
+		sourceColumn: region
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Location = m
+		mode: import
+		source =
+				let
+				    Sites = Table.FromRecords(Snapshot("dataset.json")[warehouses]),
+				    Kept = Table.SelectColumns(Sites, {"id", "name", "type", "city", "region"}),
+				    Typed = Table.TransformColumnTypes(Kept, {{"id", type text}, {"name", type text}, {"type", type text},
+				        {"city", type text}, {"region", type text}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table

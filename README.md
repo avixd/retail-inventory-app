@@ -12,8 +12,8 @@
 
 | Result | Number | How it was measured |
 |---|---|---|
-| **Following the engine pays in the replay** | **+$66k contribution in 6 months (≈ +$133k a year), with $378k (22%) less inventory**; unit fill 95.1% → 97.2% | The same simulated demand replayed under two policies, the business's rule of thumb and this engine. Wins in all 12 month-end windows. On simulated demand, so not a savings estimate for a real retailer. |
-| **Forecasts beat the naive baseline, on simulated and real data** | **42.4% vs 50.9% WAPE** on a 16-week holdout; on **30,230 real Walmart series (M5): 42.4% vs 61.7%** | The forecast averages three simple methods. Picking one model per series was tried first and lost in all four windows compared. The method was chosen using those windows, so the figures carry slight optimism. The baseline still wins on 32 of 300 series. |
+| **Following the engine pays in the replay** | **+$66k contribution in 6 months (≈ +$133k a year), with $378k (22%) less inventory**; unit fill 95.1% → 97.2% | The same simulated demand replayed under the business's rule of thumb and this engine. Wins in all 12 month-end windows. Reviewing daily it places about twice as many purchase orders; ordering from each supplier one day a week keeps the gain (+$77k) with 1.6× the orders. On simulated demand, so not a savings estimate for a real retailer. |
+| **Forecasts beat the naive baseline, on simulated and real data** | **42.4% vs 50.9% WAPE** on a 16-week holdout; on **30,230 real Walmart series (M5): 42.4% vs 61.7%** | The forecast averages three simple methods. On the Walmart data a plain 4-week moving average does almost as well (42.4% in the test window, 1.4 points worse in an earlier one), so the gain over the baseline comes from simple methods, not clever modelling; what this project adds is the test itself (a holdout the method never saw, on real data). Picking one model per series was tried first and lost in all four windows compared. The method was chosen using those windows, so the figures carry slight optimism. The baseline still wins on 32 of 300 series. |
 | **The economics are realistic** | **GMROI 3.3×**, turns 4.9, gross margin ~40% | Simulator calibrated to public benchmarks (NYU Stern margins; published sector turn ranges). The first version showed ~10×; that was a calibration error and is fixed, not explained away. |
 
 Full method, failure cases and when not to use it: **[model card](docs/backend/model-card.md)**. What changes at 50,000 SKUs: **[scaling](docs/backend/scaling.md)**.
@@ -49,8 +49,9 @@ Every number traces to one API endpoint and one database view. For example, the 
 |---|---|
 | Front end | React 19, Vite 8, Recharts 3; views lazy-loaded (first screen ~90 KB of gzipped JavaScript; Lighthouse mobile 96, desktop 100) |
 | Back end (private) | Python 3.12, FastAPI, Postgres (17 in CI, 16 locally), numpy/pandas |
+| Power BI | A PBIP semantic model over the same published snapshots, 19 measures matching the app ([powerbi/](powerbi/README.md)); structurally validated, not yet refreshed in Desktop |
 | Hosting | GitHub Pages; API and database designed for free tiers ([cost](docs/backend/cost.md)), not deployed |
-| Quality gates | Lint, unit tests on the maths and on every published month, `npm audit`, secret scanning, WCAG 2.1 AA audit of every view, 6-hourly production monitor |
+| Quality gates | Lint, unit tests on the maths and on every published month, `npm audit`, secret scanning, WCAG 2.1 AA audit of every view, click-through tests (every view, the As-of selector, phone widths), 6-hourly production monitor |
 
 ## Run locally
 

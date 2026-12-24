@@ -1,0 +1,119 @@
+/// One row per SKU: catalogue attributes, cost and price, and its ABC-XYZ class.
+table Product
+	lineageTag: 57a7dc79-830c-5c10-a2cd-7766ae7396ac
+
+	column SKU
+		dataType: string
+		lineageTag: f34f826d-7773-566b-a49c-b6a163f59fae
+		summarizeBy: none
+		sourceColumn: sku
+
+		annotation SummarizationSetBy = Automatic
+
+	column Product
+		dataType: string
+		lineageTag: b5c591ef-6384-5289-ae28-9c40b967b8e1
+		summarizeBy: none
+		sourceColumn: name
+
+		annotation SummarizationSetBy = Automatic
+
+	column Department
+		dataType: string
+		lineageTag: 166bccf8-7980-54a4-bc8f-808b329dc730
+		summarizeBy: none
+		sourceColumn: department
+
+		annotation SummarizationSetBy = Automatic
+
+	column Category
+		dataType: string
+		lineageTag: 46380c5b-04a2-544c-b8b0-7465461d9848
+		summarizeBy: none
+		sourceColumn: category
+
+		annotation SummarizationSetBy = Automatic
+
+	column Class
+		dataType: string
+		lineageTag: 9d67f909-f328-5bb7-bfc2-bdeebc0f4a0f
+		summarizeBy: none
+		sourceColumn: class
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Supplier ID'
+		dataType: string
+		lineageTag: 7ad2627a-21c1-5b0c-8f84-cddce5951908
+		summarizeBy: none
+		sourceColumn: supplierId
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Unit Cost'
+		dataType: double
+		formatString: \$#,0.00
+		lineageTag: 022d7926-9565-57d9-9089-6d6bf905db56
+		summarizeBy: none
+		sourceColumn: unitCost
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Unit Price'
+		dataType: double
+		formatString: \$#,0.00
+		lineageTag: 74220bbc-687b-5cc7-b834-7ab0584b2e6f
+		summarizeBy: none
+		sourceColumn: unitPrice
+
+		annotation SummarizationSetBy = Automatic
+
+	column ABC
+		dataType: string
+		lineageTag: cc8642ba-99e9-5373-a6fb-bfc2d4e597ec
+		summarizeBy: none
+		sourceColumn: abc
+
+		annotation SummarizationSetBy = Automatic
+
+	column XYZ
+		dataType: string
+		lineageTag: ff347294-57e5-5b2d-98d8-b8447dfe03d9
+		summarizeBy: none
+		sourceColumn: xyz
+
+		annotation SummarizationSetBy = Automatic
+
+	column Segment
+		dataType: string
+		lineageTag: ad11b5f8-bd0a-58f8-b2d7-259f7eb58aab
+		summarizeBy: none
+		sourceColumn: segment
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Revenue 12M'
+		dataType: double
+		formatString: \$#,0
+		lineageTag: c0bc2d0d-0fa2-5c54-a6d7-4ca4726f9f7e
+		summarizeBy: sum
+		sourceColumn: revenue12M
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Product = m
+		mode: import
+		source =
+				let
+				    Products = Table.FromRecords(Snapshot("dataset.json")[products]),
+				    Kept = Table.SelectColumns(Products, {"sku", "name", "department", "category", "class", "supplierId", "unitCost", "unitPrice"}),
+				    Classes = Table.FromRecords(Snapshot("abc-xyz.json")),
+				    Joined = Table.NestedJoin(Kept, {"sku"}, Classes, {"sku"}, "c", JoinKind.LeftOuter),
+				    Expanded = Table.ExpandTableColumn(Joined, "c", {"abc", "xyz", "segment", "revenue12M"}),
+				    Typed = Table.TransformColumnTypes(Expanded, {{"sku", type text}, {"name", type text}, {"department", type text},
+				        {"category", type text}, {"class", type text}, {"supplierId", type text}, {"unitCost", type number},
+				        {"unitPrice", type number}, {"abc", type text}, {"xyz", type text}, {"segment", type text}, {"revenue12M", type number}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table

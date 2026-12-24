@@ -80,10 +80,11 @@ The project closed on 23 Dec 2026 with the data frozen at 31 Oct 2026. Known gap
 | Gap | Why it stays open | Where |
 |---|---|---|
 | The API is not deployed | The snapshot site needs no backend and costs $0; the hosting design is ready | [cost.md](cost.md) |
-| Holdout forecast bias is −6.5%, outside the ±5% target | Found at close-out; the back-test shows −0.9% | [model card](model-card.md) |
+| Holdout forecast bias is −6.5%, outside the ±5% target | Tested: unbiased in an earlier window on simulated and real data, so a timing effect of the last 16 weeks; three corrections all made the earlier window worse | [model card](model-card.md) |
 | The promotion lift is checked only on simulated data | M5 has no promotion calendar | [ADR 0016](adr/0016-promotion-lift-by-department.md) |
-| The engine places about twice as many purchase orders | Fixed order cost is counted; buyer time is not | [model card](model-card.md) |
-| The site monitor pauses after 60 days without repository activity | GitHub's rule for scheduled workflows in public repositories; re-enable it from the Actions tab | [ADR 0012](adr/0012-monitoring-and-accessibility.md) |
+| Reviewing daily, the engine places about twice as many purchase orders | Ordering weekly per supplier keeps the gain (+$77k, beats business in 12 of 12 windows) with 1.6× the orders; order minimums and truck fill are not modelled | [model card](model-card.md) |
+| The site monitor could pause after 60 days without repository activity | Each run now re-enables the workflow through the API, meant to stop that pause; unconfirmable until 60 quiet days pass | [ADR 0012](adr/0012-monitoring-and-accessibility.md) |
+| The 50,000-SKU scale page projects to 4 million positions | Measured end to end up to 100,000 series, growing linearly; the 4-million run itself is not done, and history storage and the replay are not covered | [scaling.md](scaling.md) |
 
 ## Code map
 

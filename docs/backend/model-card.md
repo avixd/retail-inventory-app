@@ -40,7 +40,7 @@ The forecast is **scored** once on a 16-week holdout at the end of the history, 
 - Across the 12 month-ends the holdout gain ranges from **3%** (Nov 2025, with only one season of history) to **23%**.
 - **The baseline does better on 32 of 300 series,** and on the BZ class as a whole (5 series: 130.7% vs 81.4%). Error is highest on erratic (Z) demand at every revenue level: 97-131% WAPE, against 28-35% for steady (X) items.
 - Error by weeks ahead: 38.4% one week out, 41-49% at 5-8 weeks.
-- Both the forecast and the baseline under-forecast by about 6% on the holdout (−6.5% for the forecast). That misses the ±5% bias target in the [KPI catalogue](metrics.md); the back-test before it shows −0.9%, so the gap appears in the most recent weeks. Safety stock absorbs some of it, but it is the first thing to fix.
+- Both the forecast and the baseline under-forecast by about 6% on the holdout (−6.5% for the forecast), outside the ±5% target in the [KPI catalogue](metrics.md). **Tested and left alone:** in an earlier 16-week window the same forecast is unbiased on both the simulation (+0.4%) and real Walmart data (−0.4%), and the last 16 weeks show −6% on both. Demand rises into those weeks and backward-looking methods lag it, so it is a timing effect of that period rather than a standing bias. Three corrections were tried under a rule fixed in advance; all made the earlier window worse, so none was adopted (experiment and results: `scripts/bias/` in the backend repository).
 
 ## Validation on real data (M5, Walmart)
 
@@ -57,6 +57,8 @@ The forecasting code on real demand: the M5 competition data, 30,490 Walmart ite
 | **Combination: mean of SES, 4-week average, seasonal naive (the engine now)** | **42.4%** | **45.9%** |
 
 What this shows:
+
+- **Plainly: on real data the forecast is barely better than a 4-week moving average:** tied in the test window (42.4% each), 1.4 points better in the confirmation window (45.9% vs 47.3%). The value of this work is the evaluation, a holdout on 30,000 real series, not a clever model. Anyone adopting the forecast should expect roughly moving-average accuracy.
 
 - **Per-series selection beat the seasonal-naive baseline on real data, by 26%,** and was less biased (−3.6% vs −11.4%). It beat the baseline in every category (44-49% WAPE) and every ABC/XYZ class, from 33% WAPE for steady A items to 79% for erratic C items.
 - **A plain 4-week moving average beat it.** So did simple combinations of three methods, in both windows: the mean now used has **7% and 4% less error**. Adding the moving average as one more candidate does not help. The weakness is per-series *selection*: four back-test origins are too few to pick a winner reliably, so it picked simple exponential smoothing for 70% of series and sometimes picked wrong. This is the well-known result that combining forecasts usually beats selecting one.
@@ -81,7 +83,16 @@ Over the 182 days to 31 Oct 2026, on identical demand:
 
 The engine wins in all 12 replay windows: +$52k to +$93k contribution and $236k-$439k less inventory per 182 days.
 
-**The cost a buyer feels:** the engine roughly doubles the number of purchase orders. Their fixed cost ($75 per purchase order, $10 per store transfer) is in the contribution figure, but the buying team's time is not modelled beyond that fixed cost. A real rollout would want order minimums or a review cycle that batches orders by supplier, and that would give back part of the inventory saving.
+**The cost a buyer feels, and the fix.** Reviewing daily, the engine roughly doubles the number of purchase orders. Their fixed cost ($75 per purchase order, $10 per store transfer) is in the contribution figure, but the buying team's time is not. So the replay runs a third arm: the same engine, ordering from each supplier on **one fixed day a week**, with safety stock covering the lead time plus the week to the next order day.
+
+| 182 days to 31 Oct 2026 | Business rule of thumb | Engine, daily review | Engine, weekly orders |
+|---|---|---|---|
+| Contribution vs business | | +$66k | **+$77k** |
+| Average inventory at cost | $1.73M | $1.36M | $1.43M (**$305k less** than business) |
+| Unit fill | 95.1% | 97.2% | 97.5% |
+| Purchase orders placed | 296 | 631 | **447** |
+
+Across the 12 windows, ordering weekly beats the business in all 12 and the daily engine in 10, with **1.6× the business's purchase orders instead of 2.2×**, and gives back about $60k of the inventory saving ($168k-$363k less than the business instead of $236k-$439k). The saving survives a realistic ordering rhythm. Supplier minimum order values and truck fill are still not modelled.
 
 Three fill rates, reconciled: the **modelled** rate (99.75%) is a formula that assumes the policy is followed exactly, demand over the lead time is normal, and orders are the economic quantity. The **replayed** rate (97.2%) runs the same policy day by day with real lead-time variability and partial deliveries. The **observed** rate (95.1%) is the business as it runs today. Only the last two are outcomes.
 
@@ -89,7 +100,7 @@ Three fill rates, reconciled: the **modelled** rate (99.75%) is a formula that a
 
 - **Erratic demand (Z):** forecasts are poor, and on BZ the baseline wins. Treat Z positions as safety-stock problems, not forecasting problems.
 - **New products** with under 24 weeks of history get no holdout score; those with under a season fall back to recent averages.
-- **Not modelled:** price elasticity, cannibalisation, supplier minimum order values, truck fill, budget limits, shelf-life, size curves within a style.
+- **Not modelled:** price elasticity, cannibalisation, supplier minimum order values, truck fill, budget limits, shelf-life, size curves within a style. (A weekly ordering rhythm per supplier is modelled, in the replay.)
 - **The promotion lift is only tested on simulated data.** Estimated per department and shrunk towards the network ([ADR 0016](adr/0016-promotion-lift-by-department.md)), it now pays: in promotion weeks the forecast scores 35.7% with the lift and 38.6% without it (back-test, 31 Oct 2026), and it helps at all 12 month-ends. The earlier per-series estimate made promotion weeks worse (40.2%). The simulator gives every product the same true lift, which flatters any pooled estimate, and M5 has no promotion calendar, so the lift is unchecked on real data.
 - **Replenishment uses trailing averages, not the forecasts.** Feeding forecasts into the reorder point is the obvious next step and is not done.
 - **The DC lost-sale cost is an upper bound.** A DC shortage is valued like a lost store sale.

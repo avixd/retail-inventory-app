@@ -1,0 +1,108 @@
+/// Monthly network KPIs (stores and DCs together) for the 12 months to the month-end.
+table 'Network KPI'
+	lineageTag: 5607d0c1-5335-5dc9-af67-07935c4ccb72
+
+	/// Last month in the 12-month window.
+	measure 'Latest Month' = MAX ( 'Network KPI'[Month] )
+		formatString: mmm yyyy
+		displayFolder: KPIs
+		lineageTag: f599056a-18dd-5502-9b31-385d2f5c08e5
+
+	/// Gross margin return on inventory, network, latest month (KPI catalogue: gmroi).
+	measure 'Network GMROI' = VAR m = [Latest Month] RETURN CALCULATE ( SUM ( 'Network KPI'[GMROI] ), 'Network KPI'[Month] = m )
+		formatString: 0.00"×"
+		displayFolder: KPIs
+		lineageTag: b6aeabcd-fdbd-587d-9866-447147a4f83b
+
+	/// Annualised COGS over average inventory, network, latest month.
+	measure 'Network Turns' = VAR m = [Latest Month] RETURN CALCULATE ( SUM ( 'Network KPI'[Turns] ), 'Network KPI'[Month] = m )
+		formatString: 0.00"×"
+		displayFolder: KPIs
+		lineageTag: 84f5d3c4-dde8-50ec-a350-883a08d0b9ea
+
+	/// Average inventory over daily COGS, network, latest month.
+	measure 'Network Days of Supply' = VAR m = [Latest Month] RETURN CALCULATE ( SUM ( 'Network KPI'[Days of Supply] ), 'Network KPI'[Month] = m )
+		formatString: 0.0
+		displayFolder: KPIs
+		lineageTag: 0d5344ff-768e-575f-9971-04f3e783593d
+
+	/// Share of store-SKU-days with no stock, latest month.
+	measure 'Network Stock-out Rate' = VAR m = [Latest Month] RETURN CALCULATE ( SUM ( 'Network KPI'[Stock-out Rate] ), 'Network KPI'[Month] = m )
+		formatString: 0.0%
+		displayFolder: KPIs
+		lineageTag: e999d2e5-8952-5045-9214-1407a4d76878
+
+	column Month
+		dataType: dateTime
+		formatString: mmm yyyy
+		lineageTag: 07305774-004c-5fdc-80d5-bb15c957a412
+		summarizeBy: none
+		sourceColumn: month
+
+		annotation SummarizationSetBy = Automatic
+
+	column GMROI
+		dataType: double
+		formatString: 0.00
+		lineageTag: 597421f8-3ece-5eee-9c32-3cbe194a722e
+		summarizeBy: none
+		sourceColumn: gmroi
+
+		annotation SummarizationSetBy = Automatic
+
+	column Turns
+		dataType: double
+		formatString: 0.00
+		lineageTag: b6f6083c-bb9a-5c5a-ad51-b8bd658d647f
+		summarizeBy: none
+		sourceColumn: turns
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Days of Supply'
+		dataType: double
+		formatString: 0.0
+		lineageTag: e40bba69-df54-576b-ad26-94410ca22fbf
+		summarizeBy: none
+		sourceColumn: daysOfSupply
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Avg Inventory Cost'
+		dataType: double
+		formatString: \$#,0
+		lineageTag: cbb9966d-62e0-5b83-a983-29799c1db1cb
+		summarizeBy: none
+		sourceColumn: avgInventoryCost
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Gross Margin'
+		dataType: double
+		formatString: \$#,0
+		lineageTag: 12986f75-5e4a-54db-b2ba-e915c1d51e66
+		summarizeBy: sum
+		sourceColumn: grossMargin
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Stock-out Rate'
+		dataType: double
+		formatString: 0.0%
+		lineageTag: 19f863cd-8291-5124-8974-2574cc09b79e
+		summarizeBy: none
+		sourceColumn: stockoutRate
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Network KPI' = m
+		mode: import
+		source =
+				let
+				    Rows = Table.FromRecords(Snapshot("kpis-network.json")),
+				    Typed = Table.TransformColumnTypes(Rows, {{"month", type date}, {"gmroi", type number}, {"turns", type number},
+				        {"daysOfSupply", type number}, {"avgInventoryCost", type number}, {"grossMargin", type number}, {"stockoutRate", type number}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table

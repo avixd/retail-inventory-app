@@ -1,0 +1,19 @@
+relationship 9c4f910f-9f1d-5e34-9acc-dadfc6991d75
+	fromColumn: Position.SKU
+	toColumn: Product.SKU
+
+relationship a0600b48-fe6a-50d3-b162-02da8be0b9ca
+	fromColumn: Position.'Location ID'
+	toColumn: Location.'Location ID'
+
+relationship 78336435-4ee0-50dc-bd08-33e0a463c540
+	fromColumn: Product.'Supplier ID'
+	toColumn: Supplier.'Supplier ID'
+
+relationship 48d8573b-0930-5fce-8f29-f21bb0eb9e2c
+	fromColumn: 'Site KPI'.'Location ID'
+	toColumn: Location.'Location ID'
+
+relationship a79cfe0b-79e0-532c-890c-664deac2476f
+	fromColumn: 'Forecast by SKU'.SKU
+	toColumn: Product.SKU

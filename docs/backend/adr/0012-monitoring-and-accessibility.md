@@ -13,5 +13,5 @@ Nothing told anyone if the site broke, the published data was corrupted, or a po
 
 ## Consequences
 
-- GitHub pauses scheduled workflows in public repositories after 60 days without activity (it emails first); the runbook covers re-enabling.
+- GitHub pauses scheduled workflows in public repositories after 60 days without activity (it emails first). Amended at close-out (Dec 2026): each run re-enables the workflow through the API, which is meant to prevent the pause without adding commits; the runbook covers re-enabling by hand if it does not.
 - Automated audits catch about half of WCAG issues; a manual screen-reader pass is still recommended before real users depend on it.

@@ -1,0 +1,94 @@
+/// One row: the forecast and seasonal naive scored once on the 16-week holdout.
+table 'Forecast Holdout'
+	lineageTag: 53748095-62ee-5ed0-9052-649f45b6c1e8
+
+	/// Weekly WAPE of the forecast on the 16-week holdout, pooled over store series (KPI catalogue: forecast_wape).
+	measure 'Forecast WAPE (holdout)' = MAX ( 'Forecast Holdout'[Holdout WAPE] )
+		formatString: 0.0%
+		displayFolder: Forecast
+		lineageTag: bbac0152-a8b0-5462-9354-810c13d974d2
+
+	/// Seasonal naive on the same holdout.
+	measure 'Baseline WAPE (holdout)' = MAX ( 'Forecast Holdout'[Baseline WAPE] )
+		formatString: 0.0%
+		displayFolder: Forecast
+		lineageTag: 0a5c5551-0060-5ac1-80cc-59abfd953ca2
+
+	/// Share of the baseline's error the forecast removes.
+	measure 'Error Removed vs Baseline' = DIVIDE ( [Baseline WAPE (holdout)] - [Forecast WAPE (holdout)], [Baseline WAPE (holdout)] )
+		formatString: 0%
+		displayFolder: Forecast
+		lineageTag: e7ee690f-5a7e-5cd7-a2d4-31515633cb25
+
+	/// Signed error over actual on the holdout; negative = under-forecasting (target within ±5%).
+	measure 'Forecast Bias (holdout)' = MAX ( 'Forecast Holdout'[Holdout Bias] )
+		formatString: 0.0%
+		displayFolder: Forecast
+		lineageTag: 7c2e388f-2464-5f01-bcbe-91d930d97221
+
+	column Weeks
+		dataType: int64
+		formatString: 0
+		lineageTag: f1b58413-0548-5334-8af0-ea5fefe74dd6
+		summarizeBy: none
+		sourceColumn: weeks
+
+		annotation SummarizationSetBy = Automatic
+
+	column Series
+		dataType: int64
+		formatString: 0
+		lineageTag: cc85d488-7f74-5ae5-9f7b-6843d8d6d4a9
+		summarizeBy: none
+		sourceColumn: series
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Holdout WAPE'
+		dataType: double
+		formatString: 0.0%
+		lineageTag: 9f3fbdb1-a70d-5b40-ba24-9b64a0434628
+		summarizeBy: none
+		sourceColumn: chosenWape
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Baseline WAPE'
+		dataType: double
+		formatString: 0.0%
+		lineageTag: 5a5df4f4-4912-5efd-bf10-be00f1bbff03
+		summarizeBy: none
+		sourceColumn: baselineWape
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Holdout Bias'
+		dataType: double
+		formatString: 0.0%
+		lineageTag: 8daffbe5-2d4b-5ac2-ad6e-d788fda92648
+		summarizeBy: none
+		sourceColumn: chosenBias
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Series Naive Better'
+		dataType: int64
+		formatString: 0
+		lineageTag: ce881bfc-cfd0-591c-9a63-d5feac08201d
+		summarizeBy: none
+		sourceColumn: seriesNaiveBetter
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Forecast Holdout' = m
+		mode: import
+		source =
+				let
+				    Holdout = Snapshot("forecast-accuracy.json")[holdout],
+				    Row = Table.FromRecords({Record.SelectFields(Holdout, {"weeks", "series", "chosenWape", "baselineWape", "chosenBias", "seriesNaiveBetter"})}),
+				    Typed = Table.TransformColumnTypes(Row, {{"weeks", Int64.Type}, {"series", Int64.Type}, {"chosenWape", type number},
+				        {"baselineWape", type number}, {"chosenBias", type number}, {"seriesNaiveBetter", Int64.Type}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table

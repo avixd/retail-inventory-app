@@ -8,9 +8,11 @@ name: Production monitor
 # which GitHub emails to the repository owner; on the next healthy run it closes
 # that issue. The run summary shows every check.
 #
-# Note: GitHub pauses scheduled workflows in public repositories after 60 days
-# without repository activity, and emails a warning first. Re-enable it under
-# Actions -> Production monitor (runbook).
+# Staying on: GitHub pauses scheduled workflows in public repositories after 60
+# days without repository activity. Each run re-enables this workflow through the
+# API (the last step), which is meant to stop that pause without adding commits.
+# It cannot be confirmed until 60 quiet days have passed; GitHub also emails a
+# warning first, and the workflow can be re-enabled under Actions -> Production monitor.
 on:
   schedule:
     - cron: "23 */6 * * *"  # off the hour to avoid queue peaks
@@ -19,6 +21,7 @@ on:
 permissions:
   contents: read
   issues: write
+  actions: write   # only to re-enable this workflow (see the note above)
 
 concurrency:
   group: monitor
@@ -68,3 +71,9 @@ jobs:
           if [ -n "$open" ]; then
             gh issue close "$open" --comment "All checks passing again: $RUN_URL"
           fi
+
+      - name: Keep the schedule enabled
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/monitor.yml/enable"

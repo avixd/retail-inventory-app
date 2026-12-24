@@ -1,0 +1,19 @@
+/// Month-end to load, yyyy-mm-dd: one of the 12 published month-ends (2025-11-30 to 2026-10-31).
+expression AsOf = "2026-10-31" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: ebbc3197-13ce-510e-a18e-42a70a524eb6
+
+	annotation PBI_ResultType = Text
+
+/// Where the snapshots are published: the web app's GitHub Pages site (public, no credentials).
+expression SnapshotBase = "https://avixd.github.io/retail-inventory-app/snapshot/" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 4966d21a-ac08-5af7-b233-24d8b9b07481
+
+	annotation PBI_ResultType = Text
+
+/// Reads one snapshot JSON file for the selected month-end.
+expression Snapshot =
+		(file as text) as any =>
+		    Json.Document(Web.Contents(SnapshotBase, [RelativePath = AsOf & "/" & file]))
+	lineageTag: 79ffff3e-14f2-53bc-9d2b-fff699695b98
+
+	annotation PBI_ResultType = Function

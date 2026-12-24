@@ -1,0 +1,134 @@
+/// The 182 days before the month-end replayed on identical simulated demand under each policy: one row per arm.
+table 'Policy Replay'
+	lineageTag: b9ef37f0-7c5b-50c2-9987-0cd0002ad2ba
+
+	/// Gross margin less holding and ordering cost over the replay window, for the arms in context.
+	measure 'Replay Contribution' = SUM ( 'Policy Replay'[Contribution] )
+		formatString: \$#,0
+		displayFolder: Replay
+		lineageTag: abbdbe1c-f00f-5d65-94d4-1a686ece2fd9
+
+	/// The arm's contribution minus the business rule of thumb's, on identical demand.
+	measure 'Contribution vs Business' =
+			VAR business = CALCULATE ( SUM ( 'Policy Replay'[Contribution] ), REMOVEFILTERS ( 'Policy Replay' ), 'Policy Replay'[Arm Order] = 1 )
+			RETURN IF ( HASONEVALUE ( 'Policy Replay'[Arm] ), [Replay Contribution] - business )
+		formatString: +\$#,0;-\$#,0;\$0
+		displayFolder: Replay
+		lineageTag: f4653001-71b6-5023-958e-6a952d199c9d
+
+	/// Average inventory at cost the arm carries less than the business rule of thumb.
+	measure 'Inventory Freed vs Business' =
+			VAR business = CALCULATE ( SUM ( 'Policy Replay'[Avg Inventory Cost] ), REMOVEFILTERS ( 'Policy Replay' ), 'Policy Replay'[Arm Order] = 1 )
+			RETURN IF ( HASONEVALUE ( 'Policy Replay'[Arm] ), business - SUM ( 'Policy Replay'[Avg Inventory Cost] ) )
+		formatString: \$#,0
+		displayFolder: Replay
+		lineageTag: 097d26f8-66bb-5f2c-989f-bc76d725be43
+
+	column Arm
+		dataType: string
+		lineageTag: e034fc30-6328-57f6-a5cc-dcdc1e5ccfed
+		summarizeBy: none
+		sourceColumn: arm
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Arm Order'
+		dataType: int64
+		formatString: 0
+		lineageTag: 34f617a2-45a7-579d-9a86-4fc43ac4673c
+		summarizeBy: none
+		sourceColumn: armOrder
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Gross Margin'
+		dataType: double
+		formatString: \$#,0
+		lineageTag: 136dd1dc-9b42-5d2b-84d4-5143ba7108f3
+		summarizeBy: sum
+		sourceColumn: grossMargin
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Lost Margin'
+		dataType: double
+		formatString: \$#,0
+		lineageTag: 5e316b8b-ba8b-555d-98ab-0e9545ad875d
+		summarizeBy: sum
+		sourceColumn: lostMargin
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Avg Inventory Cost'
+		dataType: double
+		formatString: \$#,0
+		lineageTag: 120f5ca8-e34b-5baa-96f1-6289380274b6
+		summarizeBy: sum
+		sourceColumn: avgInventoryCost
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Holding Cost'
+		dataType: double
+		formatString: \$#,0
+		lineageTag: 82ce30e0-0e2a-521e-baf2-9dd3f8b137e3
+		summarizeBy: sum
+		sourceColumn: holdingCost
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Purchase Orders'
+		dataType: double
+		formatString: #,0
+		lineageTag: 99b953e7-9451-5b62-8360-c6a943484d2b
+		summarizeBy: sum
+		sourceColumn: purchaseOrders
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Ordering Cost'
+		dataType: double
+		formatString: \$#,0
+		lineageTag: 12f7e505-0fd1-5681-9cde-b480bf87c0ac
+		summarizeBy: sum
+		sourceColumn: orderingCost
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Unit Fill'
+		dataType: double
+		formatString: 0.0%
+		lineageTag: af6efdab-a542-52e9-b7e9-3057bb80c66d
+		summarizeBy: none
+		sourceColumn: unitFill
+
+		annotation SummarizationSetBy = Automatic
+
+	column Contribution
+		dataType: double
+		formatString: \$#,0
+		lineageTag: 5ebcbe1b-5df3-5bcc-977c-61b7a3d47b07
+		summarizeBy: sum
+		sourceColumn: contribution
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Policy Replay' = m
+		mode: import
+		source =
+				let
+				    Replay = Snapshot("policy-replay.json"),
+				    Arms = {{"business", "Business rule of thumb", 1}, {"engine", "Engine, daily review", 2}, {"engineWeekly", "Engine, weekly orders", 3}},
+				    Present = List.Select(Arms, each Record.HasFields(Replay, _{0}) and Record.Field(Replay, _{0}) <> null),
+				    Rows = List.Transform(Present, (a) => Record.Combine({
+				        Record.SelectFields(Record.Field(Replay, a{0}), {"grossMargin", "lostMargin", "avgInventoryCost", "holdingCost",
+				            "purchaseOrders", "orderingCost", "unitFill", "contribution"}),
+				        [arm = a{1}, armOrder = a{2}]})),
+				    Table = Table.FromRecords(Rows),
+				    Typed = Table.TransformColumnTypes(Table, {{"arm", type text}, {"armOrder", Int64.Type}, {"grossMargin", type number},
+				        {"lostMargin", type number}, {"avgInventoryCost", type number}, {"holdingCost", type number},
+				        {"purchaseOrders", type number}, {"orderingCost", type number}, {"unitFill", type number}, {"contribution", type number}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table

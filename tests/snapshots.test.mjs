@@ -106,9 +106,12 @@ test("every month has a holdout accuracy and a fair policy replay", () => {
     assert.equal(acc.holdout.byHorizon.length, 8, `${month}: 8 horizons`);
     const replay = read(`${month}/policy-replay.json`);
     assert.ok(replay.available, `${month}: replay published`);
-    // Same demand in both arms: the only difference is the policy.
+    // Same demand in every arm: the only difference is the policy.
+    assert.ok(replay.engineWeekly, `${month}: weekly-ordering arm published`);
     assert.equal(replay.business.demandUnits, replay.engine.demandUnits, `${month}: identical demand`);
-    for (const arm of [replay.business, replay.engine]) {
+    assert.equal(replay.business.demandUnits, replay.engineWeekly.demandUnits, `${month}: identical demand (weekly)`);
+    assert.ok(replay.engineWeekly.purchaseOrders < replay.engine.purchaseOrders, `${month}: weekly batching places fewer orders`);
+    for (const arm of [replay.business, replay.engine, replay.engineWeekly]) {
       assert.equal(arm.soldUnits + arm.lostUnits, arm.demandUnits, `${month}: units balance`);
       assert.ok(arm.gmroi > 0 && arm.gmroi < 8, `${month}: GMROI ${arm.gmroi} within a plausible retail range`);
     }

@@ -1,5 +1,5 @@
 /**
- * Executive Summary: the landing view. Six findings for the selected month-end,
+ * Month-end summary (a tab under Order today). Six findings for the selected month-end,
  * each with a money or rate figure, the change vs the prior month-end, a
  * one-line takeaway and a link to the view that explains it. Below, a 12-month
  * trend of network GMROI and store stock-out rate.

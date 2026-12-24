@@ -47,7 +47,7 @@ Every number traces to one API endpoint and one database view. For example, the 
 
 | Layer | Choice |
 |---|---|
-| Front end | React 19, Vite 8, Recharts 3; views lazy-loaded (first screen ~73 KB of gzipped JavaScript) |
+| Front end | React 19, Vite 8, Recharts 3; views lazy-loaded (first screen ~90 KB of gzipped JavaScript; Lighthouse mobile 96, desktop 100) |
 | Back end (private) | Python 3.12, FastAPI, Postgres (17 in CI, 16 locally), numpy/pandas |
 | Hosting | GitHub Pages; API and database designed for free tiers ([cost](docs/backend/cost.md)), not deployed |
 | Quality gates | Lint, unit tests on the maths and on every published month, `npm audit`, secret scanning, WCAG 2.1 AA audit of every view, 6-hourly production monitor |

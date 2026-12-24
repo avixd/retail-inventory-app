@@ -102,6 +102,8 @@ export default function PolicyReplay({ viewLabel }) {
         </div>
       </div>
 
+      {r.constrained && <ConstrainedWorld c={r.constrained} />}
+
       <div className="chart-card" style={{ marginBottom: 16 }}>
         <div className="chart-card__head">
           <div>
@@ -148,5 +150,41 @@ export default function PolicyReplay({ viewLabel }) {
         </ul>
       </details>
     </>
+  );
+}
+
+/** The same replay with every policy facing the ordering constraints (ADR 0017). */
+function ConstrainedWorld({ c }) {
+  const arms = [["Business rule of thumb", c.business, null], ["Engine, daily review", c.engine, c.difference],
+    ["Engine, weekly orders", c.engineWeekly, c.differenceWeekly]].filter(([, a]) => a);
+  const rows = [
+    ["Contribution", (a) => CAD(a.contribution)],
+    ["vs the rule of thumb", (a, d) => (d ? signed(d.contribution) : "–")],
+    ["Average inventory at cost", (a) => CAD(a.avgInventoryCost)],
+    ["Unit fill", (a) => pct(a.unitFill)],
+    ["Purchase orders", (a) => n0(a.purchaseOrders)],
+    ["Freight (per truck started)", (a) => CAD(a.freightCost ?? 0)],
+    ["Stock expired (at cost)", (a) => CAD(a.spoilageCost ?? 0)],
+  ];
+  return (
+    <div className="chart-card" style={{ marginBottom: 16 }}>
+      <h2 className="chart-card__title">In a constrained world</h2>
+      <p className="chart-card__sub">
+        The same replay, with every policy facing the rules a buying team works under: supplier minimum order values,
+        freight for every truck started, a monthly buying budget, and shelf life (short-life stock expires and is written off).
+        The values are typical assumptions, not real supplier terms. The engine knows the rules: it caps short-life orders,
+        shares freight across a truck, keeps to 120 days of cover and cuts class C first when over budget.
+      </p>
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Policies in a constrained world">
+        <table className="table">
+          <thead><tr><th>Measure</th>{arms.map(([n]) => <th key={n} className="num-cell">{n}</th>)}</tr></thead>
+          <tbody>
+            {rows.map(([label, f]) => (
+              <tr key={label}><td>{label}</td>{arms.map(([n, a, d]) => <td key={n} className="num-cell">{f(a, d)}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }

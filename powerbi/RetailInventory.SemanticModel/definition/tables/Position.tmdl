@@ -20,6 +20,12 @@ table Position
 		displayFolder: Order today
 		lineageTag: 54bbdf94-3906-5ab0-88cd-ce4709f17426
 
+	/// Units in today's recommended orders.
+	measure 'Units to Order' = SUMX ( FILTER ( Position, Position[Status] IN { "OUT", "BELOW_ROP" } && Position[Recommended Qty] > 0 ), Position[Recommended Qty] )
+		formatString: #,0
+		displayFolder: Order today
+		lineageTag: 9fd0d550-bd7f-565c-af50-279aebe52fef
+
 	/// Demand over one lead time that current stock cannot cover, at retail price: max(0, d x L - on hand) x price (app: What is it worth?).
 	measure 'Sales at Risk' =
 			SUMX ( FILTER ( Position, Position[Status] IN { "OUT", "BELOW_ROP" } && Position[Recommended Qty] > 0 ),

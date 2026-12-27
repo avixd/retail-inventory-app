@@ -5,15 +5,25 @@ The semantic model reads the same published month-end snapshots as the web app
 Measures follow the KPI catalogue (docs/backend/metrics.md) and the app's own logic
 (src/data/decisions.js). All data is simulated.
 
+The model tests itself: the `Model Checks` table compares every measure, row count and
+relationship with values computed from the same snapshot files by expected_values.py,
+on every refresh. The report's last page shows the result.
+
     python powerbi/build_model.py        # rewrites powerbi/RetailInventory.*
 
-Lineage tags are derived from object names, so regenerating does not churn the diff.
+Lineage tags and report object names are derived from object names, so regenerating
+does not churn the diff.
 """
 
 import json
+import sys
 import uuid
 from pathlib import Path
 from textwrap import indent
+
+sys.path.insert(0, str(Path(__file__).parent))
+from expected_values import compute as expected_checks  # noqa: E402
+from expected_values import month_ends  # noqa: E402
 
 ROOT = Path(__file__).parent
 NAME = "RetailInventory"
@@ -169,6 +179,8 @@ MEASURES = [
      "Of the positions to order, those with no stock on hand."),
     ("Position", "Order Value", f"SUMX ( {TO_ORDER}, Position[Recommended Value] )", "\\$#,0", "Order today",
      "Cost of today's recommended orders (app: What should I order today?)."),
+    ("Position", "Units to Order", f"SUMX ( {TO_ORDER}, Position[Recommended Qty] )", "#,0", "Order today",
+     "Units in today's recommended orders."),
     ("Position", "Sales at Risk", f"""SUMX ( {TO_ORDER},
     MAX ( 0, Position[Avg Daily Demand] * Position[Lead Time Days] - Position[On Hand] )
         * RELATED ( Product[Unit Price] ) )""", "\\$#,0", "Order today",
@@ -208,18 +220,140 @@ RETURN IF ( HASONEVALUE ( 'Policy Replay'[Arm] ), business - SUM ( 'Policy Repla
      "On-time receipt rate, weighted by purchase orders received."),
 ]
 
+MEASURES += [
+    ("Supplier", "Avg Supplier Score", "AVERAGE ( Supplier[Score] )", "0", "Suppliers",
+     "Scorecard score (0-100) measured from receipts; averaged over the suppliers in context."),
+    ("Model Checks", "Checks Total", "COUNTROWS ( 'Model Checks' )", "0", "Model checks",
+     "Checks run for the loaded month-end."),
+    ("Model Checks", "Checks Passed", """COALESCE ( COUNTROWS ( FILTER ( 'Model Checks', 'Model Checks'[Status] = "PASS" ) ), 0 )""",
+     "0", "Model checks", "Checks whose model value matches the app's within tolerance."),
+    ("Model Checks", "Checks Failed", """COALESCE ( COUNTROWS ( FILTER ( 'Model Checks', 'Model Checks'[Status] = "FAIL" ) ), 0 )""",
+     "0", "Model checks", "Checks whose model value differs from the app's: each one is a bug in the model or an incomplete refresh."),
+    ("Model Checks", "Model Check Result", """IF (
+    COALESCE ( [Checks Total], 0 ) = 0,
+    "No checks ran: the loaded month-end has no expected values",
+    IF ( [Checks Failed] = 0,
+        "All " & [Checks Total] & " checks pass",
+        [Checks Failed] & " of " & [Checks Total] & " checks fail" )
+)""", None, "Model checks", "One line for a card: do the model's numbers match the app's?"),
+]
+
 RELATIONSHIPS = [("Position", "SKU", "Product", "SKU"), ("Position", "Location ID", "Location", "Location ID"),
                  ("Product", "Supplier ID", "Supplier", "Supplier ID"), ("Site KPI", "Location ID", "Location", "Location ID"),
                  ("Forecast by SKU", "SKU", "Product", "SKU")]
+
+
+# --------------------------------------------------------------------------- model checks
+# How the model computes each check (expected values come from expected_values.py).
+# Every branch is converted to DOUBLE so the calculated column has one data type.
+ARM = "CALCULATE ( {m}, 'Policy Replay'[Arm] = \"{arm}\" )"
+CHECK_ACTUALS = {
+    "Positions to Order": "[Positions to Order]",
+    "Positions Out of Stock": "[Positions Out of Stock]",
+    "Order Value": "[Order Value]",
+    "Units to Order": "[Units to Order]",
+    "Sales at Risk": "[Sales at Risk]",
+    "Stock on Hand (units)": "[Stock on Hand (units)]",
+    "Stock on Hand (cost)": "[Stock on Hand (cost)]",
+    "Latest Month": "YEAR ( [Latest Month] ) * 100 + MONTH ( [Latest Month] )",
+    "Network GMROI": "[Network GMROI]",
+    "Network Turns": "[Network Turns]",
+    "Network Days of Supply": "[Network Days of Supply]",
+    "Network Stock-out Rate": "[Network Stock-out Rate]",
+    "Forecast WAPE (holdout)": "[Forecast WAPE (holdout)]",
+    "Baseline WAPE (holdout)": "[Baseline WAPE (holdout)]",
+    "Error Removed vs Baseline": "[Error Removed vs Baseline]",
+    "Forecast Bias (holdout)": "[Forecast Bias (holdout)]",
+    "Contribution vs Business · Engine, daily review": ARM.format(m="[Contribution vs Business]", arm="Engine, daily review"),
+    "Inventory Freed vs Business · Engine, daily review": ARM.format(m="[Inventory Freed vs Business]", arm="Engine, daily review"),
+    "Contribution vs Business · Engine, weekly orders": ARM.format(m="[Contribution vs Business]", arm="Engine, weekly orders"),
+    "Inventory Freed vs Business · Engine, weekly orders": ARM.format(m="[Inventory Freed vs Business]", arm="Engine, weekly orders"),
+    "Replay Contribution · Business rule of thumb": ARM.format(m="[Replay Contribution]", arm="Business rule of thumb"),
+    "Supplier On-time % (weighted)": "[Supplier On-time % (weighted)]",
+    "Rows · Product": "COUNTROWS ( Product )",
+    "Rows · Location": "COUNTROWS ( Location )",
+    "Rows · Supplier": "COUNTROWS ( Supplier )",
+    "Rows · Position": "COUNTROWS ( Position )",
+    "Rows · Site KPI": "COUNTROWS ( 'Site KPI' )",
+    "Rows · Network KPI": "COUNTROWS ( 'Network KPI' )",
+    "Rows · Forecast by SKU": "COUNTROWS ( 'Forecast by SKU' )",
+    "Rows · Forecast Holdout": "COUNTROWS ( 'Forecast Holdout' )",
+    "Rows · Policy Replay": "COUNTROWS ( 'Policy Replay' )",
+    "Orphans · Position without Product": "COUNTROWS ( FILTER ( Position, ISBLANK ( RELATED ( Product[SKU] ) ) ) )",
+    "Orphans · Position without Location": "COUNTROWS ( FILTER ( Position, ISBLANK ( RELATED ( Location[Location ID] ) ) ) )",
+    "Orphans · Product without Supplier": "COUNTROWS ( FILTER ( Product, ISBLANK ( RELATED ( Supplier[Supplier ID] ) ) ) )",
+    "Orphans · Site KPI without Location": "COUNTROWS ( FILTER ( 'Site KPI', ISBLANK ( RELATED ( Location[Location ID] ) ) ) )",
+}
+# Allowed |model - app| by kind: counts and money to the unit, ratios to 0.005 points.
+TOLERANCE = {"count": 0.5, "money": 0.5, "month": 0.5, "ratio": 0.00005, "multiple": 0.0005, "days": 0.05}
+CHECK_COLUMNS = [("Month End", "dateTime", "yyyy-mm-dd"), ("Check Order", "int64", "0"), ("Check", "string", None),
+                 ("Kind", "string", None), ("Expected", "double", "#,0.######"), ("Tolerance", "double", "0.#####"),
+                 ("Actual", "double", "#,0.######"), ("Status", "string", None)]
+
+
+def dax_number(x: float) -> str:
+    text = f"{x:.6f}".rstrip("0").rstrip(".")
+    return text if text not in ("", "-0") else "0"
+
+
+def model_checks_tmdl() -> str:
+    rows = []
+    for month in month_ends():
+        for order, (check, value, kind) in enumerate(expected_checks(month), start=1):
+            if check not in CHECK_ACTUALS:
+                raise KeyError(f"no DAX for check {check!r}")
+            rows.append(f'{{ "{month}", {order}, "{check}", "{kind}", {dax_number(value)}, {dax_number(TOLERANCE[kind])} }}')
+    branches = []
+    for check, expr in CHECK_ACTUALS.items():
+        kind = next(k for c, _, k in expected_checks(month_ends()[0]) if c == check)
+        value = f"CONVERT ( {expr}, DOUBLE )"
+        if kind == "count":
+            value = f"COALESCE ( {value}, 0.0 )"  # an empty FILTER counts as blank, not 0
+        branches.append(f'"{check}", {value}')
+    dax = "\n".join([
+        "VAR Expected =",
+        "    DATATABLE (",
+        '        "Month End", DATETIME, "Check Order", INTEGER, "Check", STRING, "Kind", STRING,',
+        '        "Expected", DOUBLE, "Tolerance", DOUBLE,',
+        "        {",
+        ",\n".join("            " + r for r in rows),
+        "        }",
+        "    )",
+        "VAR LoadedMonth = MAX ( 'Network KPI'[Month] )",
+        "VAR Loaded =",
+        "    FILTER ( Expected, YEAR ( [Month End] ) = YEAR ( LoadedMonth ) && MONTH ( [Month End] ) = MONTH ( LoadedMonth ) )",
+        "VAR WithActual =",
+        '    ADDCOLUMNS ( Loaded, "Actual",',
+        "        SWITCH ( [Check],",
+        ",\n".join("            " + b for b in branches),
+        "        ) )",
+        "RETURN",
+        '    ADDCOLUMNS ( WithActual, "Status",',
+        '        IF ( NOT ISBLANK ( [Actual] ) && ABS ( [Actual] - [Expected] ) <= [Tolerance], "PASS", "FAIL" ) )',
+    ])
+    name = "Model Checks"
+    out = ["/// Self-test, recalculated on every refresh: each measure, row count and relationship compared with",
+           "/// the app's value for the loaded month-end (generated by powerbi/expected_values.py). Any FAIL is a",
+           "/// bug in the model or a refresh that did not load fully.",
+           f"table {q(name)}", f"\tlineageTag: {tag('t', name)}", ""]
+    out += measure_lines(name)
+    for cname, dtype, fmt in CHECK_COLUMNS:
+        out += [f"\tcolumn {q(cname)}", f"\t\tdataType: {dtype}"]
+        if fmt:
+            out.append(f"\t\tformatString: {fmt}")
+        out += [f"\t\tlineageTag: {tag('c', name, cname)}", "\t\tsummarizeBy: none", "\t\tisNameInferred",
+                f"\t\tsourceColumn: [{cname}]", "", "\t\tannotation SummarizationSetBy = Automatic", ""]
+    out += [f"\tpartition {q(name)} = calculated", "\t\tmode: import", "\t\tsource =", indent(dax, "\t\t\t\t"), ""]
+    return "\n".join(out)
 
 
 def q(name: str) -> str:
     return f"'{name}'" if any(c in name for c in " -%()&/") else name
 
 
-def table_tmdl(name, desc, cols, m) -> str:
-    out = [f"/// {desc}", f"table {q(name)}", f"\tlineageTag: {tag('t', name)}", ""]
-    for t, mname, dax, fmt, folder, mdesc in [x for x in MEASURES if x[0] == name]:
+def measure_lines(name: str) -> list[str]:
+    out = []
+    for _t, mname, dax, fmt, folder, mdesc in [x for x in MEASURES if x[0] == name]:
         out.append(f"\t/// {mdesc}")
         body = dax.strip()
         if "\n" in body:
@@ -227,7 +361,15 @@ def table_tmdl(name, desc, cols, m) -> str:
             out.append(indent(body, "\t\t\t"))
         else:
             out.append(f"\tmeasure {q(mname)} = {body}")
-        out += [f"\t\tformatString: {fmt}", f"\t\tdisplayFolder: {folder}", f"\t\tlineageTag: {tag('m', name, mname)}", ""]
+        if fmt:
+            out.append(f"\t\tformatString: {fmt}")
+        out += [f"\t\tdisplayFolder: {folder}", f"\t\tlineageTag: {tag('m', name, mname)}", ""]
+    return out
+
+
+def table_tmdl(name, desc, cols, m) -> str:
+    out = [f"/// {desc}", f"table {q(name)}", f"\tlineageTag: {tag('t', name)}", ""]
+    out += measure_lines(name)
     for cname, src, dtype, fmt, summ in cols:
         out += [f"\tcolumn {q(cname)}", f"\t\tdataType: {dtype}"]
         if fmt:
@@ -239,7 +381,21 @@ def table_tmdl(name, desc, cols, m) -> str:
     return "\n".join(out)
 
 
+def check_report_fields(used: set[tuple[str, str, str]]) -> None:
+    """Fail the build if a report visual references a column or measure the model doesn't define."""
+    columns = {(t[0], c[0]) for t in TABLES for c in t[2]} | {("Model Checks", c[0]) for c in CHECK_COLUMNS}
+    measures = {(m[0], m[1]) for m in MEASURES}
+    missing = sorted(f"{kind} {table}[{name}]" for kind, table, name in used
+                     if (table, name) not in (columns if kind == "Column" else measures))
+    if missing:
+        raise SystemExit("Report references fields the model doesn't define:\n  " + "\n  ".join(missing))
+
+
 def write(path: Path, text: str) -> None:
+    """Write only when the content changes, so files a Windows checkout holds with CRLF
+    endings aren't rewritten (and shown as modified) when nothing in them changed."""
+    if path.exists() and path.read_bytes().replace(b"\r\n", b"\n") == text.encode("utf-8"):
+        return
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8", newline="\n")
 
@@ -250,7 +406,7 @@ def main() -> None:
     model = ["model Model", "\tculture: en-US", "\tdefaultPowerBIDataSourceVersion: powerBI_V3",
              "\tdiscourageImplicitMeasures", "\tsourceQueryCulture: en-CA", "",
              "\tannotation PBI_QueryOrder = " + json.dumps(["AsOf", "SnapshotBase", "Snapshot", *[t[0] for t in TABLES]]), ""]
-    model += [f"ref table {q(t[0])}" for t in TABLES] + [""]
+    model += [f"ref table {q(t[0])}" for t in TABLES] + [f"ref table {q('Model Checks')}", ""]
     write(d / "model.tmdl", "\n".join(model))
     write(d / "expressions.tmdl", "\n".join([
         "/// Month-end to load, yyyy-mm-dd: one of the 12 published month-ends (2025-11-30 to 2026-10-31).",
@@ -266,17 +422,17 @@ def main() -> None:
         f"\tlineageTag: {tag('e', 'Snapshot')}", "", "\tannotation PBI_ResultType = Function", ""]))
     for t in TABLES:
         write(d / "tables" / f"{t[0]}.tmdl", table_tmdl(*t))
+    write(d / "tables" / "Model Checks.tmdl", model_checks_tmdl())
     rels = []
     for ft, fc, tt, tc in RELATIONSHIPS:
         rels += [f"relationship {tag('r', ft, fc, tt, tc)}", f"\tfromColumn: {q(ft)}.{q(fc)}", f"\ttoColumn: {q(tt)}.{q(tc)}", ""]
     write(d / "relationships.tmdl", "\n".join(rels))
     write(SM / "definition.pbism", json.dumps({"version": "4.0", "settings": {}}, indent=2) + "\n")
     write(RP / "definition.pbir", json.dumps({"version": "4.0", "datasetReference": {"byPath": {"path": f"../{NAME}.SemanticModel"}}}, indent=2) + "\n")
-    report = {"config": json.dumps({"version": "5.43", "themeCollection": {}, "activeSectionIndex": 0}),
-              "layoutOptimization": 0, "resourcePackages": [],
-              "sections": [{"config": "{}", "displayName": "Page 1", "displayOption": 1, "filters": "[]", "height": 720.0,
-                            "name": "ReportSection", "visualContainers": [], "width": 1280.0}]}
-    write(RP / "report.json", json.dumps(report, indent=2) + "\n")
+    from report_pages import FIELDS_USED, build_report  # noqa: PLC0415  (layout lives in its own module)
+    report = build_report()
+    check_report_fields(FIELDS_USED)
+    write(RP / "report.json", json.dumps(report, indent=2, ensure_ascii=False) + "\n")
     write(ROOT / f"{NAME}.pbip", json.dumps({"version": "1.0", "artifacts": [{"report": {"path": f"{NAME}.Report"}}],
                                              "settings": {"enableAutoRecovery": True}}, indent=2) + "\n")
     write(ROOT / ".gitignore", "**/.pbi/localSettings.json\n**/.pbi/cache.abf\n")

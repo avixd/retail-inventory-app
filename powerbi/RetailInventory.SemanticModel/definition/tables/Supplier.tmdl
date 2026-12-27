@@ -8,6 +8,12 @@ table Supplier
 		displayFolder: Suppliers
 		lineageTag: 342aa463-bc67-53a9-b25c-c78eb4938d09
 
+	/// Scorecard score (0-100) measured from receipts; averaged over the suppliers in context.
+	measure 'Avg Supplier Score' = AVERAGE ( Supplier[Score] )
+		formatString: 0
+		displayFolder: Suppliers
+		lineageTag: d38ba7c6-2373-5273-b761-462646ce788c
+
 	column 'Supplier ID'
 		dataType: string
 		lineageTag: 6a079e5f-16d1-5e3f-8c97-349e0e763fe7

@@ -51,3 +51,13 @@ Public URL: https://avixd.github.io/retail-inventory-app/
 - Re-run section 1 the day after any merge to `master`.
 - Watch GitHub issues for bug reports; the README says where to report one.
 - Re-run `scripts/release-data.sh` in the backend repo when the pipeline changes, then commit the new snapshots.
+
+## Last run: 27/12/2026, commit 77f0aef
+
+| Section | Result |
+|---|---|
+| 1. Works for a stranger | Pass on the public URL: every area loads on snapshots; Your data sample plans 5 items ($7,492, 4 supplier orders) and the order list downloads; only the app's own files load while planning, no data leaves the page. Click-through 89/89 and WCAG audit 0 violations on 14 views (run on the same build). Lighthouse on that build: mobile 95 (median of 3), desktop 100; accessibility, best practices and SEO 100 |
+| 2. Claims | Pass: simulated-data labels present; constrained figures labelled as assumptions; snapshot tests pass for all 12 month-ends |
+| 3. Links and sharing | Open Graph tags and the preview image are live. Still to do by the owner: paste the URL into a LinkedIn draft; set the repository About box |
+| 4. Safety and cost | Pass: no secrets in the diff; $0 stack; site runs with no API |
+| Power BI | Generated and structurally validated; **not yet refreshed in Power BI Desktop** |

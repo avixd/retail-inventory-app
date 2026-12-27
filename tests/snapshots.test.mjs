@@ -115,5 +115,15 @@ test("every month has a holdout accuracy and a fair policy replay", () => {
       assert.equal(arm.soldUnits + arm.lostUnits, arm.demandUnits, `${month}: units balance`);
       assert.ok(arm.gmroi > 0 && arm.gmroi < 8, `${month}: GMROI ${arm.gmroi} within a plausible retail range`);
     }
+    const c = replay.constrained;
+    assert.ok(c && c.business && c.engine && c.engineWeekly, `${month}: constrained scenario published`);
+    assert.equal(c.business.demandUnits, replay.business.demandUnits, `${month}: constrained run sees the same demand`);
+    for (const arm of [c.business, c.engine, c.engineWeekly]) {
+      assert.equal(arm.soldUnits + arm.lostUnits, arm.demandUnits, `${month}: constrained units balance`);
+      assert.ok(arm.freightCost > 0, `${month}: freight charged`);
+      const sum = arm.grossMargin - arm.holdingCost - arm.orderingCost - arm.freightCost - arm.spoilageCost;
+      assert.ok(Math.abs(arm.contribution - sum) <= 2, `${month}: constrained contribution adds up`);
+    }
+    assert.ok(c.engineWeekly.contribution > c.business.contribution, `${month}: weekly ordering beats the business under constraints`);
   }
 });

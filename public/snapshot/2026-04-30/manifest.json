@@ -1,17 +1,17 @@
 {
-  "generatedAt": "2026-12-24T00:45:57+00:00",
+  "generatedAt": "2026-12-24T21:50:52+00:00",
   "asOf": "2026-04-30",
   "contractVersion": 2,
   "apiVersion": "1.0.0",
-  "gitSha": "c2a2cbe",
+  "gitSha": "d556da9-dirty",
   "files": {
     "dataset.json": {
       "bytes": 122631,
-      "sha256": "3a41cd963e5a178f800dd355a462b17dcbf45e148cd3354b8d5c764dd4ea20c7"
+      "sha256": "7bcd2f690f83bde92466636ea697439a275bdfaa873c52ee8958fccdf3ef29ff"
     },
     "meta.json": {
-      "bytes": 188,
-      "sha256": "fc366dccc1b7735a4174ec2a3ddfc60c1e42eecc99b279fb01c2f1a0fd055b6c"
+      "bytes": 194,
+      "sha256": "5e0c44c63226fd28d80d44de0a45767550f3b13573867492cc1444fdfd27ae63"
     },
     "scorecard.json": {
       "bytes": 3454,
@@ -54,12 +54,12 @@
       "sha256": "997636a5f0a9ef4fa6aef7e0bd1a99421870bab1001e2b36a4e40813c4e4ead5"
     },
     "policy-replay.json": {
-      "bytes": 5916,
-      "sha256": "d6410c40127e667d778606374be4ef262149c62bc3914c3da816378c0b37ccd3"
+      "bytes": 8324,
+      "sha256": "0a5f86ef1a9a088525372705ca89677b26bd609df89f6ed7ae4b8fc8182270c0"
     },
     "data-quality.json": {
       "bytes": 2467,
-      "sha256": "81e95abbbc8f11212111d0024dff650651aedc0d1a5bc5f69e08dcbb13d1b9fa"
+      "sha256": "b2f1b75a7efce23f9675dfeb57fa4c8417c10db750761dce89a8849c76f76697"
     }
   }
 }

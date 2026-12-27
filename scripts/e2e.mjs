@@ -13,6 +13,7 @@
  *  4. The As-of selector: a past month-end switches the badge to History and changes the
  *     numbers; going back to the latest restores Snapshot and the original numbers.
  *  5. Phones: no view is wider than a 360 px screen.
+ *  6. Your data: the sample file gives an order list without any network request.
  */
 import { chromium } from "playwright";
 
@@ -73,6 +74,7 @@ async function eachView(page, fn) {
   const sel = await page.locator('[role="tab"][aria-selected="true"]').innerText();
   check(sel.trim() === "Policy replay", `"How it was tested" opened "${sel.trim()}", not Policy replay`);
   check((await mainText(page)).includes("Each policy, scored"), "policy replay table missing");
+  check((await mainText(page)).includes("In a constrained world"), "constrained replay section missing");
 
   // 3. Month-end summary findings each open a view that renders.
   await page.locator("nav.sidebar button", { hasText: "Order today" }).first().click();
@@ -109,6 +111,24 @@ async function eachView(page, fn) {
   await page.waitForTimeout(2500);
   check(/snapshot/i.test(await badge()), "badge did not return to Snapshot");
   check((await headline()) === latest, "numbers did not return to the latest month-end");
+
+  // 6. Your data: the sample file produces an order list, with nothing sent over the network.
+  const requests = [];
+  page.on("request", (r) => requests.push(r.url()));
+  await page.locator("nav.sidebar button", { hasText: "Your data" }).first().click();
+  await settle(page);
+  const before = requests.length;
+  await page.getByRole("button", { name: /Try the sample data/ }).click();
+  await settle(page);
+  const answers = await page.locator(".answer-row").innerText();
+  check(/items to order/.test(answers), "Your data: the sample did not produce answers");
+  check((await page.locator(".chart-card table tbody tr").count()) >= 8, "Your data: order list has fewer rows than the sample");
+  check(await page.getByRole("button", { name: /Download the order list/ }).isEnabled(), "Your data: download button disabled");
+  const sent = requests.slice(before).filter((u) => !u.startsWith("data:") && !u.startsWith("blob:"));
+  check(sent.length === 0, `Your data: planning made network requests: ${sent.slice(0, 2).join(" ")}`);
+  await page.locator("label.check", { hasText: "Budget" }).locator("input").check();
+  await settle(page);
+  check(/items to order/.test(await page.locator(".answer-row").innerText()), "Your data: answers vanished when a rule was switched on");
 
   check(errors.length === 0, `script errors: ${errors.slice(0, 3).join(" | ")}`);
 }
